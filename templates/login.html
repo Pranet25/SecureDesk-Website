@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+
+{% block title %}Login - SecureDesk{% endblock %}
+
+{% block extra_css %}
+<style>
+    .captcha-section {
+        user-select: none;
+        -webkit-user-select: none;
+        -moz-user-select: none;
+        -ms-user-select: none;
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
+    }
+    
+    .captcha-question {
+        user-select: none !important;
+        -webkit-user-select: none !important;
+        -moz-user-select: none !important;
+        -ms-user-select: none !important;
+        pointer-events: none;
+        cursor: default;
+    }
+    
+    .captcha-question::-moz-selection {
+        background: transparent;
+    }
+    
+    .captcha-question::selection {
+        background: transparent;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="form-container">
+        <h2 style="text-align: center; font-family: 'Orbitron', monospace; color: var(--primary-color); margin-bottom: 2rem;">
+            <i class="fas fa-sign-in-alt"></i> Access SecureDesk
+        </h2>
+        
+        <form method="POST">
+            <div class="form-group">
+                <label for="username">
+                    <i class="fas fa-user"></i> Username
+                </label>
+                <input type="text" id="username" name="username" class="form-control" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="password">
+                    <i class="fas fa-lock"></i> Password
+                </label>
+                <input type="password" id="password" name="password" class="form-control" required>
+            </div>
+            
+            <!-- Captcha Section -->
+            <div class="form-group captcha-section" style="background: rgba(0, 0, 0, 0.3); padding: 1rem; border-radius: 8px; border: 1px solid var(--border-glow);">
+                <label for="captcha" style="color: var(--primary-color);">
+                    <i class="fas fa-shield-alt"></i> Security Verification
+                </label>
+                <div style="display: flex; align-items: center; gap: 1rem; margin: 0.5rem 0;">
+                    <div id="captcha-question" class="captcha-question" style="background: var(--primary-color); color: var(--bg-dark); padding: 0.5rem 1rem; border-radius: 5px; font-weight: bold; font-family: 'Orbitron', monospace;">
+                        Loading...
+                    </div>
+                    <span style="color: var(--text-light); font-size: 1.2rem;">=</span>
+                    <input type="number" id="captcha" name="captcha" class="form-control" style="width: 100px;" required placeholder="?">
+                    <button type="button" onclick="generateCaptcha()" style="background: rgba(0, 255, 255, 0.2); border: 1px solid var(--primary-color); color: var(--primary-color); padding: 0.5rem; border-radius: 5px; cursor: pointer;">
+                        <i class="fas fa-refresh"></i>
+                    </button>
+                </div>
+                <small style="color: var(--text-light);">Solve the math problem to verify you're human</small>
+                <input type="hidden" id="captcha-answer" name="captcha_answer">
+            </div>
+            
+            <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1rem;">
+                <i class="fas fa-shield-alt"></i> Secure Login
+            </button>
+        </form>
+        
+        <div style="text-align: center; margin-top: 2rem; color: var(--text-muted);">
+            Don't have an account? 
+            <a href="{{ url_for('signup') }}" style="color: var(--primary-color); text-decoration: none;">
+                Create One
+            </a>
+        </div>
+    </div>
+</div>
+
+<script>
+let captchaAnswer = 0;
+
+function generateCaptcha() {
+    const num1 = Math.floor(Math.random() * 20) + 1;
+    const num2 = Math.floor(Math.random() * 20) + 1;
+    const operations = ['+', '-', '*'];
+    const operation = operations[Math.floor(Math.random() * operations.length)];
+    
+    let question, answer;
+    
+    switch(operation) {
+        case '+':
+            question = `${num1} + ${num2}`;
+            answer = num1 + num2;
+            break;
+        case '-':
+            // Ensure positive result
+            const larger = Math.max(num1, num2);
+            const smaller = Math.min(num1, num2);
+            question = `${larger} - ${smaller}`;
+            answer = larger - smaller;
+            break;
+        case '*':
+            // Use smaller numbers for multiplication
+            const small1 = Math.floor(Math.random() * 10) + 1;
+            const small2 = Math.floor(Math.random() * 10) + 1;
+            question = `${small1} × ${small2}`;
+            answer = small1 * small2;
+            break;
+    }
+    
+    document.getElementById('captcha-question').textContent = question;
+    document.getElementById('captcha-answer').value = answer;
+    document.getElementById('captcha').value = '';
+    captchaAnswer = answer;
+}
+
+// Generate initial captcha
+document.addEventListener('DOMContentLoaded', function() {
+    generateCaptcha();
+    
+    // Prevent context menu and selection on captcha
+    const captchaQuestion = document.getElementById('captcha-question');
+    if (captchaQuestion) {
+        captchaQuestion.addEventListener('contextmenu', function(e) {
+            e.preventDefault();
+            return false;
+        });
+        
+        captchaQuestion.addEventListener('selectstart', function(e) {
+            e.preventDefault();
+            return false;
+        });
+        
+        captchaQuestion.addEventListener('dragstart', function(e) {
+            e.preventDefault();
+            return false;
+        });
+    }
+});
+
+// Validate captcha on form submission
+document.querySelector('form').addEventListener('submit', function(e) {
+    const userAnswer = parseInt(document.getElementById('captcha').value);
+    const correctAnswer = parseInt(document.getElementById('captcha-answer').value);
+    
+    if (userAnswer !== correctAnswer) {
+        e.preventDefault();
+        alert('Incorrect captcha answer. Please try again.');
+        generateCaptcha();
+        return false;
+    }
+});
+</script>
+{% endblock %}

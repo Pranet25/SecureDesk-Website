@@ -1,0 +1,625 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - SecureDesk{% endblock %}
+
+{% block extra_css %}
+<style>
+    .dashboard-header {
+        text-align: center;
+        padding: 2rem 0;
+        border-bottom: 1px solid var(--border-glow);
+        margin-bottom: 3rem;
+    }
+
+    .dashboard-header h1 {
+        font-family: 'Orbitron', monospace;
+        font-size: 2.5rem;
+        color: var(--primary-color);
+        margin-bottom: 0.5rem;
+    }
+
+    .welcome-text {
+        color: var(--text-muted);
+        font-size: 1.2rem;
+    }
+
+    .modules-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+        gap: 2rem;
+        margin-bottom: 3rem;
+    }
+
+    .module-card {
+        background: rgba(10, 10, 10, 0.8);
+        backdrop-filter: blur(10px);
+        border: 1px solid var(--border-glow);
+        border-radius: 15px;
+        padding: 2rem;
+        transition: all 0.3s ease;
+        position: relative;
+        overflow: hidden;
+        cursor: pointer;
+        text-decoration: none;
+        color: inherit;
+    }
+
+    .module-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 15px 40px rgba(0, 255, 255, 0.2);
+        border-color: var(--primary-color);
+        text-decoration: none;
+        color: inherit;
+    }
+
+    .module-card::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: -100%;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(90deg, transparent, rgba(0, 255, 255, 0.1), transparent);
+        transition: left 0.5s;
+    }
+
+    .module-card:hover::before {
+        left: 100%;
+    }
+
+    .module-icon {
+        font-size: 3rem;
+        color: var(--primary-color);
+        margin-bottom: 1rem;
+        display: block;
+    }
+
+    .module-card h3 {
+        font-family: 'Orbitron', monospace;
+        font-size: 1.4rem;
+        margin-bottom: 1rem;
+        color: var(--text-light);
+    }
+
+    .module-card p {
+        color: var(--text-muted);
+        line-height: 1.6;
+        margin-bottom: 1.5rem;
+    }
+
+    .module-features {
+        list-style: none;
+        padding: 0;
+    }
+
+    .module-features li {
+        color: var(--text-muted);
+        font-size: 0.9rem;
+        margin-bottom: 0.5rem;
+        position: relative;
+        padding-left: 1.5rem;
+    }
+
+    .module-features li::before {
+        content: '▶';
+        color: var(--primary-color);
+        position: absolute;
+        left: 0;
+        font-size: 0.8rem;
+    }
+
+    .status-bar {
+        background: rgba(0, 0, 0, 0.3);
+        border-radius: 10px;
+        padding: 1.5rem;
+        margin-bottom: 2rem;
+        border: 1px solid var(--border-glow);
+        backdrop-filter: blur(5px);
+    }
+
+    .status-bar h3 {
+        margin: 0 0 1rem 0;
+        font-size: 1.2rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .status-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 1rem;
+    }
+
+    .status-item {
+        text-align: center;
+        padding: 1rem;
+        background: rgba(0, 0, 0, 0.2);
+        border-radius: 8px;
+        border: 1px solid rgba(0, 255, 255, 0.2);
+    }
+
+    .status-value {
+        font-family: 'Orbitron', monospace;
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: var(--primary-color);
+        display: block;
+        margin-bottom: 0.5rem;
+        transition: color 0.3s ease;
+    }
+
+    .status-value.warning {
+        color: #ffa500;
+    }
+
+    .status-value.danger {
+        color: #ff4444;
+    }
+
+    .status-value.success {
+        color: #00ff88;
+    }
+
+    .status-label {
+        color: var(--text-muted);
+        font-size: 0.9rem;
+    }
+
+
+
+    /* Modal Styles */
+    .modal {
+        position: fixed;
+        z-index: 1000;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0, 0, 0, 0.8);
+        backdrop-filter: blur(5px);
+    }
+
+    .modal-content {
+        background: rgba(10, 10, 10, 0.95);
+        margin: 5% auto;
+        padding: 0;
+        border: 1px solid var(--border-glow);
+        border-radius: 15px;
+        width: 80%;
+        max-width: 600px;
+        box-shadow: 0 20px 60px rgba(0, 255, 255, 0.3);
+    }
+
+    .modal-header {
+        padding: 1.5rem;
+        border-bottom: 1px solid var(--border-glow);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .modal-header h3 {
+        color: var(--primary-color);
+        font-family: 'Orbitron', monospace;
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .close {
+        color: var(--text-muted);
+        font-size: 2rem;
+        font-weight: bold;
+        cursor: pointer;
+        transition: color 0.3s ease;
+    }
+
+    .close:hover {
+        color: var(--primary-color);
+    }
+
+    .modal-body {
+        padding: 1.5rem;
+        max-height: 400px;
+        overflow-y: auto;
+    }
+
+    .network-interface {
+        background: rgba(0, 0, 0, 0.3);
+        border: 1px solid rgba(0, 255, 255, 0.2);
+        border-radius: 8px;
+        padding: 1rem;
+        margin-bottom: 1rem;
+    }
+
+    .network-interface h4 {
+        color: var(--primary-color);
+        margin: 0 0 0.5rem 0;
+        font-family: 'Orbitron', monospace;
+    }
+
+    .network-interface p {
+        margin: 0.25rem 0;
+        color: var(--text-muted);
+    }
+
+    /* Performance Bar Styles */
+    .performance-bar {
+        background: rgba(0, 0, 0, 0.3);
+        border: 1px solid rgba(0, 255, 255, 0.2);
+        border-radius: 8px;
+        padding: 1rem;
+        text-align: center;
+    }
+
+    .performance-label {
+        color: var(--text-light);
+        font-size: 0.9rem;
+        margin-bottom: 0.5rem;
+        font-family: 'Orbitron', monospace;
+    }
+
+    .progress-bar {
+        width: 100%;
+        height: 20px;
+        background: rgba(0, 0, 0, 0.5);
+        border-radius: 10px;
+        overflow: hidden;
+        margin: 0.5rem 0;
+        border: 1px solid rgba(0, 255, 255, 0.3);
+    }
+
+    .progress-fill {
+        height: 100%;
+        background: var(--primary-color);
+        width: 0%;
+        transition: width 0.5s ease, background 0.3s ease;
+        border-radius: 10px;
+    }
+
+    .progress-fill.warning {
+        background: #ffaa00;
+    }
+
+    .progress-fill.danger {
+        background: #ff4444;
+    }
+
+    .performance-value {
+        color: var(--primary-color);
+        font-family: 'Orbitron', monospace;
+        font-weight: 700;
+        font-size: 0.9rem;
+    }
+
+    @media (max-width: 768px) {
+        .modules-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .dashboard-header h1 {
+            font-size: 2rem;
+        }
+
+        .status-grid {
+            grid-template-columns: repeat(2, 1fr);
+        }
+
+        .modal-content {
+            width: 95%;
+            margin: 10% auto;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="dashboard-header">
+        <h1><i class="fas fa-shield-alt"></i> Security Dashboard</h1>
+        <p class="welcome-text">Welcome back, {{ username }}! Your digital fortress awaits.</p>
+    </div>
+
+    <!-- Security Metrics Section -->
+    <div class="status-bar">
+        <h3 style="color: var(--primary-color); margin-bottom: 1rem; font-family: 'Orbitron', monospace;">
+            <i class="fas fa-shield-alt"></i> Security Activity (7 Days)
+        </h3>
+        <div class="status-grid" id="securityMetrics">
+            <div class="status-item">
+                <span class="status-value" id="urlAnalyses">--</span>
+                <div class="status-label">URL Analyses</div>
+            </div>
+            <div class="status-item">
+                <span class="status-value" id="fileAnalyses">--</span>
+                <div class="status-label">File Analyses</div>
+            </div>
+            <div class="status-item">
+                <span class="status-value" id="threatsDetected">--</span>
+                <div class="status-label">Threats Detected</div>
+            </div>
+            <div class="status-item" style="cursor: pointer;" onclick="showNetworkDetails()">
+                <span class="status-value" id="networkInterfaces">--</span>
+                <div class="status-label">Network Interfaces <i class="fas fa-info-circle"></i></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Performance Chart Section -->
+    <div class="status-bar">
+        <h3 style="color: var(--primary-color); margin-bottom: 1rem; font-family: 'Orbitron', monospace;">
+            <i class="fas fa-chart-line"></i> System Performance
+        </h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
+            <div class="performance-bar">
+                <div class="performance-label">CPU Usage</div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="cpuProgress"></div>
+                </div>
+                <div class="performance-value" id="cpuProgressText">0%</div>
+            </div>
+            <div class="performance-bar">
+                <div class="performance-label">Memory Usage</div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="memoryProgress"></div>
+                </div>
+                <div class="performance-value" id="memoryProgressText">0%</div>
+            </div>
+            <div class="performance-bar">
+                <div class="performance-label">Disk Usage</div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="diskProgress"></div>
+                </div>
+                <div class="performance-value" id="diskProgressText">0%</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modules-grid">
+        <a href="{{ url_for('password_manager') }}" class="module-card">
+            <i class="fas fa-key module-icon"></i>
+            <h3>Password Manager</h3>
+            <p>Secure password generation, storage, and management with military-grade encryption.</p>
+            <ul class="module-features">
+                <li>Generate strong passwords</li>
+                <li>Secure vault storage</li>
+                <li>Auto-fill capabilities</li>
+            </ul>
+        </a>
+
+        <a href="{{ url_for('url_analyzer') }}" class="module-card">
+            <i class="fas fa-link module-icon"></i>
+            <h3>URL Analyzer</h3>
+            <p>Real-time URL scanning and threat detection to protect against malicious websites.</p>
+            <ul class="module-features">
+                <li>Malicious URL detection</li>
+                <li>Phishing site identification</li>
+                <li>Real-time scanning</li>
+            </ul>
+        </a>
+
+        <a href="{{ url_for('file_analyzer') }}" class="module-card">
+            <i class="fas fa-file module-icon"></i>
+            <h3>File Analyzer</h3>
+            <p>Advanced malware detection and file integrity verification for downloaded content.</p>
+            <ul class="module-features">
+                <li>Malware scanning</li>
+                <li>File integrity checks</li>
+                <li>Quarantine system</li>
+            </ul>
+        </a>
+
+        <a href="{{ url_for('network_analyzer') }}" class="module-card">
+            <i class="fas fa-network-wired module-icon"></i>
+            <h3>Network Analyzer</h3>
+            <p>Real-time network traffic analysis and intrusion detection system.</p>
+            <ul class="module-features">
+                <li>Traffic monitoring</li>
+                <li>Intrusion detection</li>
+                <li>Bandwidth analysis</li>
+            </ul>
+        </a>
+
+
+
+        <a href="{{ url_for('phishing_simulation') }}" class="module-card">
+            <i class="fas fa-user-secret module-icon"></i>
+            <h3>Phishing Simulation</h3>
+            <p>Interactive training modules to enhance your phishing detection skills.</p>
+            <ul class="module-features">
+                <li>Realistic simulations</li>
+                <li>Skill assessment</li>
+                <li>Training modules</li>
+            </ul>
+        </a>
+    </div>
+
+    <!-- Network Details Modal -->
+    <div id="networkModal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3><i class="fas fa-network-wired"></i> Network Interface Details</h3>
+                <span class="close" onclick="closeNetworkModal()">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div id="networkDetailsList">
+                    <p>Loading network information...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        // Load dashboard statistics
+        loadDashboardStats();
+        loadRecentActivity();
+
+        function loadDashboardStats() {
+            // Load server-side metrics
+            fetch('/api/dashboard/stats')
+                .then(response => response.json())
+                .then(data => {
+                    console.log('Dashboard data received:', data);
+                    if (data.system) {
+                        updateSystemPerformance(data.system);
+                        updateSecurityMetrics(data.security);
+                        updateNetworkInfo(data.network);
+                    } else if (data.error) {
+                        console.error('API Error:', data.error);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error loading dashboard stats:', error);
+                    // Load default values if API fails
+                    updateSystemPerformance({
+                        cpu_percent: 0,
+                        memory_percent: 0,
+                        disk_percent: 0
+                    });
+                    updateSecurityMetrics({
+                        url_analyses_week: 0,
+                        file_analyses_week: 0,
+                        threats_detected_week: 0
+                    });
+                    updateNetworkInfo([]);
+                });
+        }
+
+        function updateSystemPerformance(systemData) {
+            // Update performance bars only
+            updatePerformanceBar('cpu', systemData.cpu_percent);
+            updatePerformanceBar('memory', systemData.memory_percent);
+            updatePerformanceBar('disk', systemData.disk_percent);
+        }
+
+        function updatePerformanceBar(type, percentage) {
+            console.log(`Updating ${type} bar with percentage:`, percentage);
+            if (percentage === undefined) return;
+
+            const progressFill = document.getElementById(`${type}Progress`);
+            const progressText = document.getElementById(`${type}ProgressText`);
+
+            if (!progressFill || !progressText) {
+                console.error(`Elements not found for ${type}: progressFill=${progressFill}, progressText=${progressText}`);
+                return;
+            }
+
+            progressFill.style.width = `${percentage}%`;
+            progressText.textContent = `${percentage.toFixed(1)}%`;
+
+            // Apply color coding
+            progressFill.className = 'progress-fill';
+            if (percentage >= 90) {
+                progressFill.classList.add('danger');
+            } else if (percentage >= 70) {
+                progressFill.classList.add('warning');
+            }
+        }
+
+        function updateSecurityMetrics(securityData) {
+            if (securityData) {
+                document.getElementById('urlAnalyses').textContent = securityData.url_analyses_week || '0';
+                document.getElementById('fileAnalyses').textContent = securityData.file_analyses_week || '0';
+
+                // Color code threats based on count
+                const threatsElement = document.getElementById('threatsDetected');
+                const threatCount = securityData.threats_detected_week || 0;
+                threatsElement.textContent = threatCount;
+
+                if (threatCount > 10) {
+                    threatsElement.className = 'status-value danger';
+                } else if (threatCount > 5) {
+                    threatsElement.className = 'status-value warning';
+                } else if (threatCount > 0) {
+                    threatsElement.className = 'status-value warning';
+                } else {
+                    threatsElement.className = 'status-value success';
+                }
+            }
+        }
+
+        function updateNetworkInfo(networkData) {
+            console.log('Network data received:', networkData);
+            window.networkData = networkData || [];
+            if (networkData && networkData.length > 0) {
+                document.getElementById('networkInterfaces').textContent = networkData.length;
+                console.log(`Updated network interfaces count: ${networkData.length}`);
+            } else {
+                document.getElementById('networkInterfaces').textContent = '0';
+                console.log('No network interfaces found');
+            }
+        }
+
+
+
+        function loadRecentActivity() {
+            fetch('/api/recent-activity')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.activities && data.activities.length > 0) {
+                        // You can add code here to display recent activities
+                        console.log('Recent activities:', data.activities);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error loading recent activity:', error);
+                });
+        }
+
+        // Store network data globally for modal
+        window.networkData = [];
+
+        // Refresh stats every 30 seconds
+        setInterval(loadDashboardStats, 30000);
+    });
+
+    function showNetworkDetails() {
+        const modal = document.getElementById('networkModal');
+        const detailsList = document.getElementById('networkDetailsList');
+
+        if (window.networkData && window.networkData.length > 0) {
+            let html = '';
+            window.networkData.forEach(interface => {
+                html += `
+                    <div class="network-interface">
+                        <h4><i class="fas fa-ethernet"></i> ${interface.interface}</h4>
+                        <p><strong>IP Address:</strong> ${interface.ip}</p>
+                        <p><strong>Netmask:</strong> ${interface.netmask}</p>
+                    </div>
+                `;
+            });
+            detailsList.innerHTML = html;
+        } else {
+            detailsList.innerHTML = `
+                <div style="text-align: center; padding: 2rem; color: var(--text-muted);">
+                    <i class="fas fa-network-wired" style="font-size: 3rem; color: var(--primary-color); margin-bottom: 1rem;"></i>
+                    <h4 style="color: var(--text-light); margin-bottom: 1rem;">No Network Interfaces Found</h4>
+                    <p>Network interface detection may require additional system permissions or dependencies.</p>
+                    <p style="font-size: 0.9rem; margin-top: 1rem;">
+                        Try installing: <code style="background: rgba(0,0,0,0.3); padding: 0.2rem 0.5rem; border-radius: 3px;">pip install netifaces</code>
+                    </p>
+                </div>
+            `;
+        }
+
+        modal.style.display = 'block';
+    }
+
+    function closeNetworkModal() {
+        document.getElementById('networkModal').style.display = 'none';
+    }
+
+    // Close modal when clicking outside of it
+    window.onclick = function (event) {
+        const modal = document.getElementById('networkModal');
+        if (event.target === modal) {
+            modal.style.display = 'none';
+        }
+    };
+</script>
+{% endblock %}

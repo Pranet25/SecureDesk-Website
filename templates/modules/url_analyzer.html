@@ -1,0 +1,256 @@
+{% extends "base.html" %}
+
+{% block title %}URL Analyzer - SecureDesk{% endblock %}
+
+{% block extra_css %}
+<style>
+    .module-header {
+        text-align: center;
+        padding: 2rem 0;
+        border-bottom: 1px solid var(--border-glow);
+        margin-bottom: 2rem;
+    }
+
+    .module-header h1 {
+        font-family: 'Orbitron', monospace;
+        font-size: 2.5rem;
+        color: var(--primary-color);
+        margin-bottom: 0.5rem;
+    }
+
+    .module-content {
+        background: rgba(10, 10, 10, 0.8);
+        backdrop-filter: blur(10px);
+        border: 1px solid var(--border-glow);
+        border-radius: 15px;
+        padding: 2rem;
+        margin-bottom: 2rem;
+    }
+
+    .integration-note {
+        background: rgba(255, 255, 0, 0.1);
+        border: 1px solid rgba(255, 255, 0, 0.3);
+        border-radius: 10px;
+        padding: 1.5rem;
+        margin-bottom: 2rem;
+        text-align: center;
+    }
+
+    .integration-note h3 {
+        color: #ffff00;
+        margin-bottom: 1rem;
+        font-family: 'Orbitron', monospace;
+    }
+
+    .url-input-group {
+        display: flex;
+        gap: 1rem;
+        margin-bottom: 1rem;
+    }
+
+    .url-input-group input {
+        flex: 1;
+    }
+
+    .text-success {
+        color: #00ff00 !important;
+    }
+
+    .text-danger {
+        color: #ff4444 !important;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="module-header">
+        <h1><i class="fas fa-link"></i> URL Analyzer</h1>
+        <p style="color: var(--text-muted);">Real-time URL scanning and threat detection</p>
+    </div>
+
+
+
+    <div class="module-content">
+        <h3 style="color: var(--primary-color); margin-bottom: 1rem;">
+            <i class="fas fa-search"></i> Analyze URL
+        </h3>
+        <form id="urlAnalysisForm">
+            <div class="url-input-group">
+                <input type="url" id="urlInput" class="form-control"
+                    placeholder="Enter URL to analyze (e.g., https://example.com)" required>
+                <button type="submit" id="analyzeBtn" class="btn btn-primary">
+                    <span class="btn-text">Analyze</span>
+                    <span class="btn-loading" style="display: none;">
+                        <i class="fas fa-spinner fa-spin"></i> Analyzing...
+                    </span>
+                </button>
+            </div>
+            <p style="color: var(--text-muted); font-size: 0.9rem;">
+                Enter any URL to check for malicious content, phishing attempts, and security threats.
+            </p>
+        </form>
+    </div>
+
+    <div class="module-content" id="resultsSection" style="display: none;">
+        <h3 style="color: var(--primary-color); margin-bottom: 1rem;">
+            <i class="fas fa-chart-bar"></i> Analysis Results
+        </h3>
+        <div id="analysisResults"></div>
+    </div>
+
+    {% if recent_analyses %}
+    <div class="module-content">
+        <h3 style="color: var(--primary-color); margin-bottom: 1rem;">
+            <i class="fas fa-history"></i> Recent Analysis History
+        </h3>
+        <div style="display: grid; gap: 1rem;">
+            {% for analysis in recent_analyses %}
+            <div
+                style="background: rgba(0, 0, 0, 0.3); padding: 1rem; border-radius: 8px; border: 1px solid var(--border-glow);">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <h4 style="color: var(--text-light); margin-bottom: 0.5rem;">{{ analysis[0][:50] }}{% if
+                            analysis[0]|length > 50 %}...{% endif %}</h4>
+                        <p style="color: var(--text-muted); margin: 0;">
+                            <strong>Classification:</strong>
+                            <span
+                                class="{% if analysis[1] == 'Legitimate' %}text-success{% else %}text-danger{% endif %}">{{
+                                analysis[1] }}</span>
+                            | <strong>Risk Score:</strong> {{ analysis[2] }}%
+                        </p>
+                    </div>
+                    <div style="text-align: right;">
+                        <p style="color: var(--text-muted); font-size: 0.8rem; margin: 0;">{{ analysis[3] }}</p>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <div style="text-align: center; margin-top: 2rem;">
+        <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left"></i> Back to Dashboard
+        </a>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const form = document.getElementById('urlAnalysisForm');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const btnText = analyzeBtn.querySelector('.btn-text');
+        const btnLoading = analyzeBtn.querySelector('.btn-loading');
+        const resultsSection = document.getElementById('resultsSection');
+        const analysisResults = document.getElementById('analysisResults');
+
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+
+            const url = document.getElementById('urlInput').value;
+            if (!url) return;
+
+            // Show loading state
+            btnText.style.display = 'none';
+            btnLoading.style.display = 'inline';
+            analyzeBtn.disabled = true;
+
+            const formData = new FormData();
+            formData.append('url', url);
+
+            fetch('{{ url_for("url_analyzer") }}', {
+                method: 'POST',
+                body: formData
+            })
+                .then(response => response.json())
+                .then(data => {
+                    displayResults(data);
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    displayError('Analysis failed. Please try again.');
+                })
+                .finally(() => {
+                    // Reset button state
+                    btnText.style.display = 'inline';
+                    btnLoading.style.display = 'none';
+                    analyzeBtn.disabled = false;
+                });
+        });
+
+        function displayResults(data) {
+            if (data.error) {
+                displayError(data.error + (data.details ? ': ' + data.details : ''));
+                return;
+            }
+
+            const classification = data.classification;
+            const isLegitimate = classification === 'Legitimate';
+
+            let html = `
+            <div style="background: ${isLegitimate ? 'rgba(0, 255, 0, 0.1)' : 'rgba(255, 0, 0, 0.1)'}; 
+                        border: 1px solid ${isLegitimate ? 'var(--accent-color)' : '#ff4444'}; 
+                        border-radius: 10px; padding: 1.5rem; margin-bottom: 2rem;">
+                <h4 style="color: ${isLegitimate ? 'var(--accent-color)' : '#ff4444'}; margin-bottom: 1rem;">
+                    <i class="fas fa-${isLegitimate ? 'shield-alt' : 'exclamation-triangle'}"></i>
+                    Classification: ${classification}
+                </h4>
+                <p style="color: var(--text-light); line-height: 1.6;">${data.conclusion}</p>
+            </div>
+        `;
+
+            if (data.features_table && data.features_table.length > 0) {
+                html += `
+                <div style="background: rgba(0, 0, 0, 0.3); border-radius: 10px; padding: 1.5rem;">
+                    <h4 style="color: var(--primary-color); margin-bottom: 1rem;">
+                        <i class="fas fa-list"></i> Feature Analysis
+                    </h4>
+                    <div style="max-height: 400px; overflow-y: auto;">
+            `;
+
+                data.features_table.forEach(feature => {
+                    const iconClass = feature.description.includes('✅') ? 'check-circle' :
+                        feature.description.includes('⚠️') ? 'exclamation-triangle' : 'info-circle';
+                    const iconColor = feature.description.includes('✅') ? 'var(--accent-color)' :
+                        feature.description.includes('⚠️') ? '#ff9500' : 'var(--primary-color)';
+
+                    html += `
+                    <div style="border-bottom: 1px solid rgba(255, 255, 255, 0.1); padding: 1rem 0;">
+                        <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+                            <i class="fas fa-${iconClass}" style="color: ${iconColor};"></i>
+                            <strong style="color: var(--text-light);">${feature.feature}</strong>
+                        </div>
+                        <p style="color: var(--text-muted); margin-bottom: 0.5rem;">${feature.description}</p>
+                        <p style="color: var(--text-muted); font-size: 0.9rem; font-style: italic;">${feature.full_description}</p>
+                    </div>
+                `;
+                });
+
+                html += `
+                    </div>
+                </div>
+            `;
+            }
+
+            analysisResults.innerHTML = html;
+            resultsSection.style.display = 'block';
+            resultsSection.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function displayError(message) {
+            analysisResults.innerHTML = `
+            <div style="background: rgba(255, 0, 0, 0.1); border: 1px solid #ff4444; 
+                        border-radius: 10px; padding: 1.5rem; text-align: center;">
+                <i class="fas fa-exclamation-circle" style="color: #ff4444; font-size: 2rem; margin-bottom: 1rem;"></i>
+                <h4 style="color: #ff4444; margin-bottom: 0.5rem;">Analysis Error</h4>
+                <p style="color: var(--text-muted);">${message}</p>
+            </div>
+        `;
+            resultsSection.style.display = 'block';
+            resultsSection.scrollIntoView({ behavior: 'smooth' });
+        }
+    });
+</script>
+{% endblock %}

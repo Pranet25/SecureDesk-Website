@@ -1,0 +1,1902 @@
+{% extends "base.html" %}
+
+{% block title %}Network Analyzer - SecureDesk{% endblock %}
+
+{% block extra_css %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+    .module-header {
+        text-align: center;
+        padding: 2rem 0;
+        border-bottom: 1px solid var(--border-glow);
+        margin-bottom: 2rem;
+    }
+
+    .module-header h1 {
+        font-family: 'Orbitron', monospace;
+        font-size: 2.5rem;
+        color: var(--primary-color);
+        margin-bottom: 0.5rem;
+    }
+
+    .module-content {
+        background: rgba(10, 10, 10, 0.8);
+        backdrop-filter: blur(10px);
+        border: 1px solid var(--border-glow);
+        border-radius: 15px;
+        padding: 2rem;
+        margin-bottom: 2rem;
+    }
+
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 1rem;
+        margin-bottom: 2rem;
+    }
+    
+    .chart-container {
+        position: relative;
+        height: 200px;
+        width: 100%;
+    }
+
+    .stat-card {
+        background: rgba(0, 0, 0, 0.3);
+        border: 1px solid var(--border-glow);
+        border-radius: 10px;
+        padding: 1.5rem;
+        text-align: center;
+        transition: all 0.3s ease;
+    }
+
+    .stat-card:hover {
+        border-color: var(--primary-color);
+        box-shadow: 0 0 10px rgba(0, 255, 255, 0.3);
+    }
+
+    .stat-value {
+        font-family: 'Orbitron', monospace;
+        font-size: 2rem;
+        color: var(--primary-color);
+        display: block;
+        margin-bottom: 0.5rem;
+    }
+
+    .control-panel {
+        display: flex;
+        gap: 1rem;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin-bottom: 2rem;
+    }
+
+    .interface-card {
+        background: rgba(0, 0, 0, 0.3);
+        border: 1px solid var(--border-glow);
+        border-radius: 10px;
+        padding: 1rem;
+        margin-bottom: 1rem;
+        transition: all 0.3s ease;
+    }
+
+    .interface-card.active {
+        border-color: var(--accent-color);
+        box-shadow: 0 0 10px rgba(0, 255, 0, 0.3);
+    }
+
+    .interface-card.analyzing {
+        border-color: var(--primary-color);
+        box-shadow: 0 0 10px rgba(0, 255, 255, 0.3);
+    }
+
+    .connection-item {
+        background: rgba(0, 0, 0, 0.2);
+        border-radius: 8px;
+        padding: 1rem;
+        margin-bottom: 0.5rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .threat-alert {
+        background: rgba(255, 68, 68, 0.1);
+        border: 1px solid #ff4444;
+        border-radius: 10px;
+        padding: 1rem;
+        margin-bottom: 1rem;
+        animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+        0% { box-shadow: 0 0 5px rgba(255, 68, 68, 0.3); }
+        50% { box-shadow: 0 0 20px rgba(255, 68, 68, 0.6); }
+        100% { box-shadow: 0 0 5px rgba(255, 68, 68, 0.3); }
+    }
+
+    .progress-bar {
+        width: 100%;
+        height: 20px;
+        background: rgba(0, 0, 0, 0.3);
+        border-radius: 10px;
+        overflow: hidden;
+        margin: 1rem 0;
+    }
+
+    .progress-fill {
+        height: 100%;
+        background: var(--primary-color);
+        width: 0%;
+        transition: width 0.3s ease;
+    }
+
+    .analysis-controls {
+        display: flex;
+        gap: 1rem;
+        align-items: center;
+        margin-bottom: 1rem;
+        flex-wrap: wrap;
+    }
+
+    .status-indicator {
+        display: inline-block;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        margin-right: 0.5rem;
+    }
+
+    .status-online { background-color: var(--accent-color); }
+    .status-offline { background-color: #ff4444; }
+    .status-analyzing { background-color: var(--primary-color); animation: blink 1s infinite; }
+
+    @keyframes blink {
+        0%, 50% { opacity: 1; }
+        51%, 100% { opacity: 0.3; }
+    }
+    
+    .dropdown-content a:hover {
+        background: rgba(255, 255, 255, 0.1);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="module-header">
+        <h1><i class="fas fa-network-wired"></i> Network Analyzer</h1>
+        <p style="color: var(--text-muted);">Automated network traffic analysis and threat detection</p>
+    </div>
+
+    <!-- Network Status -->
+    <div class="module-content">
+        <h3 style="color: var(--primary-color); margin-bottom: 1rem;">
+            <i class="fas fa-server"></i> Network Analyzer Status
+        </h3>
+        <div id="networkStatus">
+            <p style="color: var(--text-muted);">Checking network analyzer status...</p>
+        </div>
+    </div>
+
+    <!-- Network Statistics -->
+    <div class="module-content">
+        <h3 style="color: var(--primary-color); margin-bottom: 1rem;">
+            <i class="fas fa-chart-line"></i> Real-time Network Statistics
+        </h3>
+        <div class="stats-grid" id="networkStats">
+            <div class="stat-card" style="grid-column: span 2;">
+                <div style="color: var(--text-muted); margin-bottom: 1rem;">Active Connections (Live)</div>
+                <div style="height: 200px; position: relative;">
+                    <canvas id="connectionsChart"></canvas>
+                </div>
+            </div>
+            <div class="stat-card">
+                <span class="stat-value" id="threatsDetected">0</span>
+                <div id="threatsLabel" style="color: var(--text-muted); margin-bottom: 0.5rem;">Threats Detected</div>
+                <div id="threatsSummary" style="color: var(--text-light); font-size: 0.8rem; line-height: 1.3; 
+                                                  min-height: 1.2rem; word-wrap: break-word; text-align: center;">
+                    No active threats
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Network Interfaces -->
+    <div class="module-content">
+        <h3 style="color: var(--primary-color); margin-bottom: 1rem;">
+            <i class="fas fa-ethernet"></i> Network Interfaces
+        </h3>
+        <div id="networkInterfaces">
+            <p style="color: var(--text-muted);">Loading network interfaces...</p>
+        </div>
+    </div>
+
+    <!-- Traffic Analysis -->
+    <div class="module-content">
+        <h3 style="color: var(--primary-color); margin-bottom: 1rem;">
+            <i class="fas fa-search"></i> Traffic Analysis
+        </h3>
+        <div class="analysis-controls">
+            <select id="interfaceSelect" class="form-control" style="width: 200px;">
+                <option value="">Select Interface</option>
+            </select>
+            <select id="durationSelect" class="form-control" style="width: 150px;">
+                <option value="10">10 seconds</option>
+                <option value="30">30 seconds</option>
+                <option value="60">1 minute</option>
+                <option value="300">5 minutes</option>
+            </select>
+            <button id="analyzeBtn" class="btn btn-primary">
+                <i class="fas fa-play"></i> Start Analysis
+            </button>
+            <button id="stopAnalysisBtn" class="btn btn-danger" style="display: none;">
+                <i class="fas fa-stop"></i> Stop Analysis
+            </button>
+        </div>
+        <div id="analysisProgress" style="display: none;">
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <p id="analysisStatus" style="color: var(--primary-color); text-align: center;">Initializing analysis...</p>
+        </div>
+        <div id="analysisResults" style="display: none;">
+            <h4 style="color: var(--accent-color); margin-bottom: 1rem;">Analysis Results</h4>
+            <div id="analysisData"></div>
+        </div>
+    </div>
+
+    <!-- Active Connections -->
+    <div class="module-content">
+        <h3 style="color: var(--primary-color); margin-bottom: 1rem;">
+            <i class="fas fa-link"></i> Active Network Connections
+        </h3>
+        <div id="activeConnectionsList">
+            <p style="color: var(--text-muted);">Loading active connections...</p>
+        </div>
+        <button id="refreshConnectionsBtn" class="btn btn-secondary" style="margin-top: 1rem;">
+            <i class="fas fa-sync-alt"></i> Refresh Connections
+        </button>
+    </div>
+
+    <!-- Threat Detection -->
+    <div class="module-content">
+        <h3 style="color: var(--primary-color); margin-bottom: 1rem;">
+            <i class="fas fa-shield-alt"></i> AI-Powered Threat Detection
+        </h3>
+        <div id="threatAlerts">
+            <p style="color: var(--text-muted);">No threats detected. System monitoring...</p>
+        </div>
+        <div style="display: flex; gap: 1rem; margin-top: 1rem; flex-wrap: wrap;">
+            <button id="refreshThreatsBtn" class="btn btn-secondary">
+                <i class="fas fa-search"></i> Scan for Threats
+            </button>
+            <button id="mlAnalysisBtn" class="btn btn-primary">
+                <i class="fas fa-brain"></i> ML Analysis
+            </button>
+            <button id="threatHistoryBtn" class="btn btn-secondary">
+                <i class="fas fa-history"></i> Threat History
+            </button>
+        </div>
+        <div id="mlAnalysisResults" style="display: none; margin-top: 1rem;">
+            <h4 style="color: var(--accent-color); margin-bottom: 1rem;">
+                <i class="fas fa-robot"></i> Machine Learning Analysis
+            </h4>
+            <div id="mlAnalysisData"></div>
+        </div>
+    </div>
+
+    <!-- Threat History -->
+    <div class="module-content" id="threatHistorySection" style="display: none;">
+        <h3 style="color: var(--primary-color); margin-bottom: 1rem;">
+            <i class="fas fa-history"></i> Threat History
+        </h3>
+        
+        <!-- History Stats -->
+        <div id="threatHistoryStats" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
+            <!-- Stats will be populated by JavaScript -->
+        </div>
+        
+        <!-- History Controls -->
+        <div style="display: flex; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; align-items: center;">
+            <select id="historyStatusFilter" class="form-control" style="width: 150px;">
+                <option value="all">All Threats</option>
+                <option value="active">Active Only</option>
+                <option value="dismissed">Dismissed Only</option>
+            </select>
+            <button id="refreshHistoryBtn" class="btn btn-secondary">
+                <i class="fas fa-sync-alt"></i> Refresh
+            </button>
+            <button id="exportHistoryBtn" class="btn btn-secondary">
+                <i class="fas fa-download"></i> Export
+            </button>
+            <div class="dropdown" style="position: relative; display: inline-block;">
+                <button id="clearHistoryDropdownBtn" class="btn btn-danger">
+                    <i class="fas fa-trash-alt"></i> Clear History ▼
+                </button>
+                <div id="clearHistoryDropdown" class="dropdown-content" style="display: none; position: absolute; 
+                                                                              background: rgba(0, 0, 0, 0.9); border: 1px solid var(--border-glow); 
+                                                                              border-radius: 8px; min-width: 180px; z-index: 1000; top: 100%; right: 0;">
+                    <a href="#" id="clearAllHistoryBtn" style="display: block; padding: 0.75rem 1rem; color: #ff4444; 
+                                                               text-decoration: none; border-bottom: 1px solid var(--border-glow);">
+                        <i class="fas fa-trash-alt"></i> Clear All History
+                    </a>
+                    <a href="#" id="clearDismissedHistoryBtn" style="display: block; padding: 0.75rem 1rem; color: var(--text-light); 
+                                                                    text-decoration: none; border-bottom: 1px solid var(--border-glow);">
+                        <i class="fas fa-check-circle"></i> Clear Dismissed Only
+                    </a>
+                    <a href="#" id="clearActiveHistoryBtn" style="display: block; padding: 0.75rem 1rem; color: var(--text-light); 
+                                                                  text-decoration: none;">
+                        <i class="fas fa-exclamation-triangle"></i> Clear Active Only
+                    </a>
+                </div>
+            </div>
+            <button id="closeHistoryBtn" class="btn btn-secondary">
+                <i class="fas fa-times"></i> Close
+            </button>
+        </div>
+        
+        <!-- History List -->
+        <div id="threatHistoryList">
+            <p style="color: var(--text-muted);">Loading threat history...</p>
+        </div>
+        
+        <!-- Pagination -->
+        <div id="historyPagination" style="text-align: center; margin-top: 1rem;">
+            <!-- Pagination will be populated by JavaScript -->
+        </div>
+    </div>
+
+    <div style="text-align: center; margin-top: 2rem;">
+        <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left"></i> Back to Dashboard
+        </a>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    let analysisInterval = null;
+    let progressInterval = null;
+    let connectionsChart = null;
+    let connectionHistory = [];
+    const maxDataPoints = 20; // Keep last 20 data points
+    let lastThreatCount = 0; // Track last threat count to prevent flickering
+    
+    // Initialize connections chart
+    initializeConnectionsChart();
+    
+    // Load initial data
+    loadNetworkStatus();
+    loadNetworkInterfaces();
+    loadActiveConnections();
+    
+    // Load threats after a short delay to prevent initial flickering
+    setTimeout(() => {
+        loadThreats();
+    }, 1000);
+    
+    // Auto-refresh every 5 seconds for more responsive chart
+    setInterval(() => {
+        loadNetworkStatus();
+        loadActiveConnections();
+        // Only refresh threats every 30 seconds to prevent flickering
+    }, 5000);
+    
+    // Refresh threats less frequently to prevent UI flickering
+    setInterval(() => {
+        loadThreats();
+    }, 30000);
+    
+    // Helper functions for network flow context
+    function getFlowContext(pred) {
+        const srcIP = pred.src_ip;
+        const dstIP = pred.dst_ip;
+        const srcPort = pred.src_port;
+        const dstPort = pred.dst_port;
+        
+        // Local loopback communication
+        if (srcIP === '127.0.0.1' && dstIP === '127.0.0.1') {
+            return `Local system communication between processes (port ${srcPort} to port ${dstPort})`;
+        }
+        
+        // Local network communication
+        if (srcIP.startsWith('192.168.') || srcIP.startsWith('10.') || srcIP.startsWith('172.')) {
+            if (dstIP.startsWith('192.168.') || dstIP.startsWith('10.') || dstIP.startsWith('172.')) {
+                return `Local network communication within your private network`;
+            } else {
+                return `Outbound connection from your local network to external server`;
+            }
+        }
+        
+        // External to local
+        if (dstIP.startsWith('192.168.') || dstIP.startsWith('10.') || dstIP.startsWith('172.')) {
+            return `Inbound connection from external source to your local network`;
+        }
+        
+        // External to external (unusual)
+        return `External communication (may indicate forwarding or proxy activity)`;
+    }
+    
+    function getServiceExplanation(service, port) {
+        const serviceMap = {
+            'http': `HTTP Web Traffic (Port ${port}) - Standard web browsing`,
+            'https': `HTTPS Secure Web Traffic (Port ${port}) - Encrypted web browsing`,
+            'ftp': `FTP File Transfer (Port ${port}) - File upload/download`,
+            'ssh': `SSH Secure Shell (Port ${port}) - Remote terminal access`,
+            'telnet': `Telnet Remote Access (Port ${port}) - Unencrypted remote access`,
+            'smtp': `SMTP Email Sending (Port ${port}) - Outgoing email`,
+            'dns': `DNS Domain Resolution (Port ${port}) - Website name lookup`,
+            'pop3': `POP3 Email Retrieval (Port ${port}) - Downloading email`,
+            'imap': `IMAP Email Access (Port ${port}) - Email synchronization`,
+            'imaps': `IMAPS Secure Email (Port ${port}) - Encrypted email access`,
+            'pop3s': `POP3S Secure Email (Port ${port}) - Encrypted email download`,
+            'other': `Unknown Service (Port ${port}) - Custom or uncommon application`
+        };
+        
+        return serviceMap[service] || `${service.toUpperCase()} Service (Port ${port}) - Application-specific traffic`;
+    }
+    
+    function getIPExplanation(srcIP, dstIP) {
+        function getIPType(ip) {
+            if (ip === '127.0.0.1') return 'Localhost (This Computer)';
+            if (ip.startsWith('192.168.')) return 'Private Network (Local)';
+            if (ip.startsWith('10.')) return 'Private Network (Local)';
+            if (ip.startsWith('172.')) return 'Private Network (Local)';
+            if (ip.startsWith('8.8.8.') || ip.startsWith('8.8.4.')) return 'Google DNS Server';
+            if (ip.startsWith('1.1.1.')) return 'Cloudflare DNS Server';
+            return 'Public Internet Server';
+        }
+        
+        const srcType = getIPType(srcIP);
+        const dstType = getIPType(dstIP);
+        
+        return `${srcType} → ${dstType}`;
+    }
+    
+    function initializeConnectionsChart() {
+        const ctx = document.getElementById('connectionsChart').getContext('2d');
+        
+        connectionsChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: 'Active Connections',
+                    data: [],
+                    borderColor: 'rgba(0, 255, 255, 1)',
+                    backgroundColor: 'rgba(0, 255, 255, 0.1)',
+                    borderWidth: 2,
+                    fill: true,
+                    tension: 0.4,
+                    pointBackgroundColor: 'rgba(0, 255, 255, 1)',
+                    pointBorderColor: 'rgba(0, 255, 255, 1)',
+                    pointRadius: 3,
+                    pointHoverRadius: 5
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                scales: {
+                    x: {
+                        display: true,
+                        grid: {
+                            color: 'rgba(255, 255, 255, 0.1)'
+                        },
+                        ticks: {
+                            color: 'rgba(255, 255, 255, 0.7)',
+                            maxTicksLimit: 8
+                        }
+                    },
+                    y: {
+                        display: true,
+                        beginAtZero: true,
+                        grid: {
+                            color: 'rgba(255, 255, 255, 0.1)'
+                        },
+                        ticks: {
+                            color: 'rgba(255, 255, 255, 0.7)',
+                            stepSize: 1
+                        }
+                    }
+                },
+                elements: {
+                    point: {
+                        hoverBackgroundColor: 'rgba(0, 255, 255, 1)'
+                    }
+                },
+                interaction: {
+                    intersect: false,
+                    mode: 'index'
+                }
+            }
+        });
+    }
+    
+    function updateConnectionsChart(connectionCount) {
+        const now = new Date();
+        const timeLabel = now.toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        
+        // Add new data point
+        connectionsChart.data.labels.push(timeLabel);
+        connectionsChart.data.datasets[0].data.push(connectionCount);
+        
+        // Keep only the last maxDataPoints
+        if (connectionsChart.data.labels.length > maxDataPoints) {
+            connectionsChart.data.labels.shift();
+            connectionsChart.data.datasets[0].data.shift();
+        }
+        
+        // Update the chart
+        connectionsChart.update('none'); // 'none' for no animation to make it smoother
+    }
+    
+    function updateThreatsSummary() {
+        fetch('/api/network-analyzer/threats')
+        .then(response => response.json())
+        .then(data => {
+            const threatsElement = document.getElementById('threatsDetected');
+            const summaryElement = document.getElementById('threatsSummary');
+            const labelElement = document.getElementById('threatsLabel');
+            
+            if (data.error) {
+                summaryElement.textContent = 'Error loading threats';
+                return;
+            }
+            
+            const threats = data.threats || [];
+            const summary = data.summary || {};
+            
+            // Only update if the threat count has actually changed
+            if (lastThreatCount === threats.length) {
+                return;
+            }
+            
+            lastThreatCount = threats.length;
+            
+            if (threats.length === 0) {
+                threatsElement.textContent = '0';
+                threatsElement.style.color = 'var(--accent-color)';
+                labelElement.textContent = 'Threats Detected';
+                summaryElement.innerHTML = 'No active threats';
+                summaryElement.style.color = 'var(--accent-color)';
+            } else {
+                threatsElement.textContent = threats.length;
+                threatsElement.style.color = '#ff4444';
+                labelElement.textContent = threats.length === 1 ? 'Threat Detected' : 'Threats Detected';
+                
+                // Create brief summary of threat types
+                const threatTypes = {};
+                threats.forEach(threat => {
+                    const shortType = threat.type.replace('ML Detected: ', '').replace('Test ', '');
+                    threatTypes[shortType] = (threatTypes[shortType] || 0) + 1;
+                });
+                
+                // Create summary text
+                const summaryParts = [];
+                Object.entries(threatTypes).forEach(([type, count]) => {
+                    if (count > 1) {
+                        summaryParts.push(`${count}x ${type}`);
+                    } else {
+                        summaryParts.push(type);
+                    }
+                });
+                
+                let summaryText = summaryParts.slice(0, 2).join(', '); // Show max 2 types
+                if (summaryParts.length > 2) {
+                    summaryText += `, +${summaryParts.length - 2} more`;
+                }
+                
+                summaryElement.textContent = summaryText;
+                summaryElement.style.color = '#ff4444';
+            }
+        })
+        .catch(error => {
+            document.getElementById('threatsSummary').textContent = 'Error loading threats';
+        });
+    }
+    
+    function updateThreatsSummaryFromData(threats) {
+        const threatsElement = document.getElementById('threatsDetected');
+        const summaryElement = document.getElementById('threatsSummary');
+        const labelElement = document.getElementById('threatsLabel');
+        
+        // Only update if the threat count has actually changed
+        if (lastThreatCount === threats.length) {
+            return;
+        }
+        
+        lastThreatCount = threats.length;
+        
+        if (threats.length === 0) {
+            threatsElement.textContent = '0';
+            threatsElement.style.color = 'var(--accent-color)';
+            labelElement.textContent = 'Threats Detected';
+            summaryElement.innerHTML = 'No active threats';
+            summaryElement.style.color = 'var(--accent-color)';
+        } else {
+            threatsElement.textContent = threats.length;
+            threatsElement.style.color = '#ff4444';
+            labelElement.textContent = threats.length === 1 ? 'Threat Detected' : 'Threats Detected';
+            
+            // Create brief summary of threat types
+            const threatTypes = {};
+            threats.forEach(threat => {
+                const shortType = threat.type.replace('ML Detected: ', '').replace('Test ', '');
+                threatTypes[shortType] = (threatTypes[shortType] || 0) + 1;
+            });
+            
+            // Create summary text
+            const summaryParts = [];
+            Object.entries(threatTypes).forEach(([type, count]) => {
+                if (count > 1) {
+                    summaryParts.push(`${count}x ${type}`);
+                } else {
+                    summaryParts.push(type);
+                }
+            });
+            
+            let summaryText;
+            if (summaryParts.length === 1) {
+                summaryText = summaryParts[0];
+            } else if (summaryParts.length === 2) {
+                summaryText = summaryParts.join(' & ');
+            } else {
+                summaryText = summaryParts.slice(0, 2).join(' & ') + `\n+${summaryParts.length - 2} more`;
+            }
+            
+            summaryElement.innerHTML = summaryText.replace(/\n/g, '<br>');
+            summaryElement.style.color = '#ff4444';
+        }
+    }
+    
+    function groupPredictionsByService(predictions) {
+        const groups = {};
+        
+        predictions.forEach((pred, index) => {
+            // Create a unique key for grouping
+            const groupKey = `${pred.src_ip}-${pred.dst_ip}-${pred.service}-${pred.prediction}-${pred.is_threat}`;
+            
+            if (!groups[groupKey]) {
+                groups[groupKey] = {
+                    ...pred,
+                    ports: [],
+                    count: 0,
+                    avgConfidence: 0,
+                    indices: []
+                };
+            }
+            
+            groups[groupKey].ports.push({
+                src_port: pred.src_port,
+                dst_port: pred.dst_port,
+                confidence: pred.confidence
+            });
+            groups[groupKey].count++;
+            groups[groupKey].avgConfidence += pred.confidence;
+            groups[groupKey].indices.push(index);
+        });
+        
+        // Calculate average confidence for each group
+        Object.keys(groups).forEach(key => {
+            groups[key].avgConfidence = groups[key].avgConfidence / groups[key].count;
+        });
+        
+        return Object.values(groups);
+    }
+    
+    // Event listeners
+    document.getElementById('analyzeBtn').addEventListener('click', startAnalysis);
+    document.getElementById('stopAnalysisBtn').addEventListener('click', stopAnalysis);
+    document.getElementById('refreshConnectionsBtn').addEventListener('click', loadActiveConnections);
+    document.getElementById('refreshThreatsBtn').addEventListener('click', loadThreats);
+    document.getElementById('mlAnalysisBtn').addEventListener('click', performMLAnalysis);
+    document.getElementById('threatHistoryBtn').addEventListener('click', showThreatHistory);
+    document.getElementById('closeHistoryBtn').addEventListener('click', closeThreatHistory);
+    document.getElementById('refreshHistoryBtn').addEventListener('click', () => loadThreatHistory(1));
+    document.getElementById('historyStatusFilter').addEventListener('change', () => loadThreatHistory(1));
+    
+    // Clear history dropdown functionality
+    document.getElementById('clearHistoryDropdownBtn').addEventListener('click', toggleClearHistoryDropdown);
+    document.getElementById('clearAllHistoryBtn').addEventListener('click', (e) => { e.preventDefault(); clearThreatHistory('all'); });
+    document.getElementById('clearDismissedHistoryBtn').addEventListener('click', (e) => { e.preventDefault(); clearThreatHistory('dismissed'); });
+    document.getElementById('clearActiveHistoryBtn').addEventListener('click', (e) => { e.preventDefault(); clearThreatHistory('active'); });
+    
+    // Close dropdown when clicking outside
+    document.addEventListener('click', function(event) {
+        const dropdown = document.getElementById('clearHistoryDropdown');
+        const button = document.getElementById('clearHistoryDropdownBtn');
+        if (!button.contains(event.target) && !dropdown.contains(event.target)) {
+            dropdown.style.display = 'none';
+        }
+    });
+    
+    function loadNetworkStatus() {
+        fetch('/api/network-analyzer/status')
+        .then(response => response.json())
+        .then(data => {
+            if (data.error) {
+                document.getElementById('networkStatus').innerHTML = `
+                    <div style="background: rgba(255, 0, 0, 0.1); border: 1px solid #ff4444; border-radius: 8px; padding: 1rem;">
+                        <i class="fas fa-times-circle" style="color: #ff4444;"></i>
+                        <strong style="color: #ff4444; margin-left: 0.5rem;">Network Analyzer Error</strong>
+                        <p style="color: var(--text-muted); margin: 0.5rem 0 0 0;">${data.error}</p>
+                    </div>
+                `;
+            } else {
+                document.getElementById('networkStatus').innerHTML = `
+                    <div style="background: rgba(0, 255, 0, 0.1); border: 1px solid #00ff00; border-radius: 8px; padding: 1rem;">
+                        <i class="fas fa-check-circle" style="color: #00ff00;"></i>
+                        <strong style="color: #00ff00; margin-left: 0.5rem;">Network Analyzer Online</strong>
+                        <p style="color: var(--text-muted); margin: 0.5rem 0 0 0;">
+                            Last Update: ${new Date(data.analysis_timestamp).toLocaleString()}
+                        </p>
+                    </div>
+                `;
+                
+                // Update stats
+                updateConnectionsChart(data.total_connections || 0);
+                
+                // Don't update threats count here to prevent flickering
+                // Threats will be updated only when explicitly scanned
+            }
+        })
+        .catch(error => {
+            document.getElementById('networkStatus').innerHTML = `
+                <div style="background: rgba(255, 0, 0, 0.1); border: 1px solid #ff4444; border-radius: 8px; padding: 1rem;">
+                    <i class="fas fa-times-circle" style="color: #ff4444;"></i>
+                    <strong style="color: #ff4444; margin-left: 0.5rem;">Connection Error</strong>
+                    <p style="color: var(--text-muted); margin: 0.5rem 0 0 0;">Cannot connect to network analyzer</p>
+                </div>
+            `;
+        });
+    }
+    
+    function loadNetworkInterfaces() {
+        fetch('/api/network-analyzer/interfaces')
+        .then(response => response.json())
+        .then(data => {
+            if (data.error) {
+                document.getElementById('networkInterfaces').innerHTML = `
+                    <p style="color: var(--text-muted);">Unable to load network interfaces: ${data.error}</p>
+                `;
+                return;
+            }
+            
+            if (!data || data.length === 0) {
+                document.getElementById('networkInterfaces').innerHTML = `
+                    <p style="color: var(--text-muted);">No network interfaces found.</p>
+                `;
+                return;
+            }
+            
+            // Update interface selector
+            const interfaceSelect = document.getElementById('interfaceSelect');
+            interfaceSelect.innerHTML = '<option value="">Select Interface</option>';
+            
+            let html = '';
+            data.forEach(iface => {
+                // Add to selector if active
+                if (iface.is_active) {
+                    interfaceSelect.innerHTML += `<option value="${iface.name}">${iface.name} (${iface.ipv4})</option>`;
+                }
+                
+                const statusClass = iface.is_active ? 'active' : '';
+                const statusIcon = iface.is_active ? 'fas fa-circle' : 'far fa-circle';
+                const statusColor = iface.is_active ? 'var(--accent-color)' : 'var(--text-muted)';
+                
+                html += `
+                    <div class="interface-card ${statusClass}">
+                        <div style="display: flex; justify-content: between; align-items: center;">
+                            <div style="flex: 1;">
+                                <h4 style="color: var(--text-light); margin: 0;">
+                                    <i class="${statusIcon}" style="color: ${statusColor}; margin-right: 0.5rem;"></i>
+                                    ${iface.name}
+                                </h4>
+                                <p style="color: var(--text-muted); margin: 0.5rem 0 0 0;">
+                                    IP: ${iface.ipv4} | Status: <strong>${iface.is_active ? 'Active' : 'Inactive'}</strong>
+                                </p>
+                            </div>
+                            <div style="text-align: right;">
+                                <div style="color: var(--primary-color); font-size: 0.9rem;">
+                                    ↑ ${iface.bytes_sent} | ↓ ${iface.bytes_recv}
+                                </div>
+                                <div style="color: var(--text-muted); font-size: 0.8rem;">
+                                    Packets: ${iface.packets_sent + iface.packets_recv}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            document.getElementById('networkInterfaces').innerHTML = html;
+        })
+        .catch(error => {
+            document.getElementById('networkInterfaces').innerHTML = `
+                <p style="color: var(--text-muted);">Error loading network interfaces</p>
+            `;
+        });
+    }
+    
+    function loadActiveConnections() {
+        fetch('/api/network-analyzer/connections')
+        .then(response => response.json())
+        .then(data => {
+            if (data.error) {
+                document.getElementById('activeConnectionsList').innerHTML = `
+                    <p style="color: var(--text-muted);">Unable to load connections: ${data.error}</p>
+                `;
+                return;
+            }
+            
+            if (!data || data.length === 0) {
+                document.getElementById('activeConnectionsList').innerHTML = `
+                    <p style="color: var(--text-muted);">No active connections found.</p>
+                `;
+                return;
+            }
+            
+            let html = '';
+            // Show first 10 connections
+            data.slice(0, 10).forEach((conn, index) => {
+                const protocolColor = conn.type === 'TCP' ? 'var(--primary-color)' : 'var(--accent-color)';
+                
+                html += `
+                    <div class="connection-item" data-connection-index="${index}">
+                        <div>
+                            <strong style="color: var(--text-light);">${conn.process_name || 'Unknown'}</strong>
+                            <div style="color: var(--text-muted); font-size: 0.9rem;">
+                                ${conn.local_address} → ${conn.remote_address}
+                            </div>
+                        </div>
+                        <div style="text-align: right;">
+                            <span style="color: ${protocolColor}; font-weight: bold;">${conn.type}</span>
+                            <div style="color: var(--text-muted); font-size: 0.8rem;">${conn.family}</div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            // Add expandable section for remaining connections
+            if (data.length > 10) {
+                html += `
+                    <div id="hiddenConnections" style="display: none;">
+                `;
+                
+                data.slice(10).forEach((conn, index) => {
+                    const protocolColor = conn.type === 'TCP' ? 'var(--primary-color)' : 'var(--accent-color)';
+                    
+                    html += `
+                        <div class="connection-item" data-connection-index="${index + 10}">
+                            <div>
+                                <strong style="color: var(--text-light);">${conn.process_name || 'Unknown'}</strong>
+                                <div style="color: var(--text-muted); font-size: 0.9rem;">
+                                    ${conn.local_address} → ${conn.remote_address}
+                                </div>
+                            </div>
+                            <div style="text-align: right;">
+                                <span style="color: ${protocolColor}; font-weight: bold;">${conn.type}</span>
+                                <div style="color: var(--text-muted); font-size: 0.8rem;">${conn.family}</div>
+                            </div>
+                        </div>
+                    `;
+                });
+                
+                html += `</div>`;
+                
+                html += `
+                    <div style="text-align: center; margin-top: 1rem;">
+                        <button id="showMoreConnectionsBtn" class="btn btn-secondary" style="font-size: 0.9rem; padding: 0.5rem 1rem;">
+                            <i class="fas fa-chevron-down"></i> Show ${data.length - 10} more connections
+                        </button>
+                        <button id="showLessConnectionsBtn" class="btn btn-secondary" style="font-size: 0.9rem; padding: 0.5rem 1rem; display: none;">
+                            <i class="fas fa-chevron-up"></i> Show less connections
+                        </button>
+                    </div>
+                `;
+            }
+            
+            document.getElementById('activeConnectionsList').innerHTML = html;
+            
+            // Add event listeners for show more/less connections
+            const showMoreConnectionsBtn = document.getElementById('showMoreConnectionsBtn');
+            const showLessConnectionsBtn = document.getElementById('showLessConnectionsBtn');
+            const hiddenConnections = document.getElementById('hiddenConnections');
+            
+            if (showMoreConnectionsBtn) {
+                showMoreConnectionsBtn.addEventListener('click', function() {
+                    hiddenConnections.style.display = 'block';
+                    showMoreConnectionsBtn.style.display = 'none';
+                    showLessConnectionsBtn.style.display = 'inline-block';
+                });
+            }
+            
+            if (showLessConnectionsBtn) {
+                showLessConnectionsBtn.addEventListener('click', function() {
+                    hiddenConnections.style.display = 'none';
+                    showMoreConnectionsBtn.style.display = 'inline-block';
+                    showLessConnectionsBtn.style.display = 'none';
+                    
+                    // Scroll back to the connections section
+                    document.getElementById('activeConnectionsList').scrollIntoView({ 
+                        behavior: 'smooth', 
+                        block: 'start' 
+                    });
+                });
+            }
+        })
+        .catch(error => {
+            document.getElementById('activeConnectionsList').innerHTML = `
+                <p style="color: var(--text-muted);">Error loading connections</p>
+            `;
+        });
+    }
+    
+    function loadThreats() {
+        fetch('/api/network-analyzer/threats')
+        .then(response => response.json())
+        .then(data => {
+            if (data.error) {
+                document.getElementById('threatAlerts').innerHTML = `
+                    <p style="color: var(--text-muted);">Unable to load threat data: ${data.error}</p>
+                `;
+                return;
+            }
+            
+            const threats = data.threats || [];
+            const summary = data.summary || {};
+            const threatLevel = data.threat_level || 'LOW';
+            const mlAvailable = data.ml_available || false;
+            
+            console.log('Threats data received:', data);
+            console.log('Number of threats:', threats.length);
+            
+            if (threats.length === 0) {
+                document.getElementById('threatAlerts').innerHTML = `
+                    <div style="background: rgba(0, 255, 0, 0.1); border: 1px solid #00ff00; border-radius: 8px; padding: 1rem;">
+                        <i class="fas fa-shield-alt" style="color: #00ff00;"></i>
+                        <strong style="color: #00ff00; margin-left: 0.5rem;">All Clear</strong>
+                        <p style="color: var(--text-muted); margin: 0.5rem 0 0 0;">
+                            No threats detected. ML Analysis: ${mlAvailable ? '✅ Available' : '❌ Unavailable'}
+                        </p>
+                    </div>
+                `;
+                return;
+            }
+            
+            // Threat level indicator
+            const levelColor = threatLevel === 'HIGH' ? '#ff4444' : threatLevel === 'MEDIUM' ? '#ff9500' : '#00ff00';
+            let html = `
+                <div style="background: rgba(${threatLevel === 'HIGH' ? '255, 68, 68' : threatLevel === 'MEDIUM' ? '255, 149, 0' : '0, 255, 0'}, 0.1); 
+                            border: 1px solid ${levelColor}; border-radius: 8px; padding: 1rem; margin-bottom: 1rem;">
+                    <h4 style="color: ${levelColor}; margin: 0;">
+                        <i class="fas fa-exclamation-triangle"></i> Threat Level: ${threatLevel}
+                    </h4>
+                    <p style="color: var(--text-muted); margin: 0.5rem 0 0 0;">
+                        Total Threats: ${summary.total_threats || 0} | 
+                        Rule-based: ${summary.rule_based_count || 0} | 
+                        ML-based: ${summary.ml_based_count || 0} | 
+                        High Confidence: ${summary.high_confidence_threats || 0}
+                    </p>
+                </div>
+            `;
+            
+            threats.forEach(threat => {
+                const methodIcon = threat.detection_method === 'ml_based' ? 'fas fa-robot' : 'fas fa-shield-alt';
+                const methodColor = threat.detection_method === 'ml_based' ? 'var(--primary-color)' : 'var(--accent-color)';
+                
+                // Debug logging
+                console.log('Threat data:', threat);
+                console.log('Threat signature:', threat.threat_signature);
+                
+                html += `
+                    <div class="threat-alert" data-threat-signature="${threat.threat_signature || ''}">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <div style="flex: 1;">
+                                <h4 style="color: #ff4444; margin: 0;">
+                                    <i class="fas fa-exclamation-triangle"></i> ${threat.type}
+                                    <i class="${methodIcon}" style="color: ${methodColor}; margin-left: 0.5rem; font-size: 0.8rem;" 
+                                       title="${threat.detection_method === 'ml_based' ? 'ML Detection' : 'Rule-based Detection'}"></i>
+                                </h4>
+                                <p style="color: var(--text-muted); margin: 0.5rem 0 0 0;">${threat.description}</p>
+                                <div style="color: var(--text-muted); font-size: 0.8rem; margin-top: 0.25rem;">
+                                    Confidence: ${(threat.confidence * 100).toFixed(1)}% | Method: ${threat.detection_method.replace('_', ' ')}
+                                </div>
+                                <div style="margin-top: 0.5rem;">
+                                    <a href="#" class="dismiss-threat-link" 
+                                       data-threat-type="${threat.type}" 
+                                       data-source-ip="${threat.source.split(':')[0]}" 
+                                       data-threat-signature="${threat.threat_signature || threat.type + '_' + threat.source.split(':')[0]}"
+                                       style="color: var(--primary-color); text-decoration: none; font-size: 0.75rem; 
+                                              background: rgba(0,255,255,0.1); padding: 0.25rem 0.5rem; border-radius: 4px;
+                                              border: 1px solid rgba(0,255,255,0.3); display: inline-block;">
+                                        <i class="fas fa-times-circle" style="margin-right: 0.25rem;"></i>Dismiss
+                                    </a>
+                                </div>
+                            </div>
+                            <div style="text-align: right;">
+                                <span style="color: #ff4444; font-weight: bold;">${threat.severity}</span>
+                                <div style="color: var(--text-muted); font-size: 0.8rem;">
+                                    ${new Date(threat.timestamp).toLocaleTimeString()}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            document.getElementById('threatAlerts').innerHTML = html;
+            
+            // Update the threats summary in the statistics section
+            updateThreatsSummaryFromData(threats);
+            
+            // Add event listeners for dismiss threat links
+            document.querySelectorAll('.dismiss-threat-link').forEach(link => {
+                link.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    
+                    const threatType = this.dataset.threatType;
+                    const sourceIp = this.dataset.sourceIp;
+                    const threatSignature = this.dataset.threatSignature;
+                    
+                    if (confirm(`Mark "${threatType}" from ${sourceIp} as safe?\n\nThis will ignore similar threats from this source in the future.`)) {
+                        dismissThreat(threatType, sourceIp, threatSignature, this);
+                    }
+                });
+            });
+        })
+        .catch(error => {
+            document.getElementById('threatAlerts').innerHTML = `
+                <p style="color: var(--text-muted);">Error loading threat data</p>
+            `;
+        });
+    }
+    
+    function dismissThreat(threatType, sourceIp, threatSignature, linkElement) {
+        const formData = new FormData();
+        formData.append('threat_type', threatType);
+        formData.append('source_ip', sourceIp);
+        formData.append('threat_signature', threatSignature);
+        
+        // Show loading state
+        const originalText = linkElement.innerHTML;
+        linkElement.innerHTML = '<i class="fas fa-spinner fa-spin" style="margin-right: 0.25rem;"></i>Dismissing...';
+        linkElement.style.pointerEvents = 'none';
+        
+        fetch('/api/network-analyzer/dismiss-threat', {
+            method: 'POST',
+            body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                // Remove the threat alert with animation
+                const threatAlert = linkElement.closest('.threat-alert');
+                threatAlert.style.transition = 'opacity 0.5s ease, transform 0.5s ease';
+                threatAlert.style.opacity = '0';
+                threatAlert.style.transform = 'translateX(100%)';
+                
+                setTimeout(() => {
+                    threatAlert.remove();
+                    
+                    // Check if no more threats remain
+                    const remainingThreats = document.querySelectorAll('.threat-alert');
+                    if (remainingThreats.length === 0) {
+                        document.getElementById('threatAlerts').innerHTML = `
+                            <div style="background: rgba(0, 255, 0, 0.1); border: 1px solid #00ff00; border-radius: 8px; padding: 1rem;">
+                                <i class="fas fa-shield-alt" style="color: #00ff00;"></i>
+                                <strong style="color: #00ff00; margin-left: 0.5rem;">All Clear</strong>
+                                <p style="color: var(--text-muted); margin: 0.5rem 0 0 0;">No threats detected. System monitoring...</p>
+                            </div>
+                        `;
+                        
+                        // Update threats summary
+                        updateThreatsSummaryFromData([]);
+                    } else {
+                        // Update threats summary with remaining threats
+                        updateThreatsSummary();
+                    }
+                }, 500);
+                
+                // Show success message
+                showNotification('Threat dismissed successfully', 'success');
+            } else {
+                alert('Failed to dismiss threat: ' + (data.error || 'Unknown error'));
+                linkElement.innerHTML = originalText;
+                linkElement.style.pointerEvents = 'auto';
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Failed to dismiss threat: Network error');
+            linkElement.innerHTML = originalText;
+            linkElement.style.pointerEvents = 'auto';
+        });
+    }
+    
+    function showNotification(message, type) {
+        // Create notification element
+        const notification = document.createElement('div');
+        notification.style.cssText = `
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: ${type === 'success' ? 'rgba(0, 255, 0, 0.9)' : 'rgba(255, 68, 68, 0.9)'};
+            color: white;
+            padding: 1rem;
+            border-radius: 8px;
+            z-index: 10000;
+            font-weight: bold;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            transform: translateX(100%);
+            transition: transform 0.3s ease;
+        `;
+        notification.innerHTML = `<i class="fas fa-${type === 'success' ? 'check' : 'exclamation'}-circle" style="margin-right: 0.5rem;"></i>${message}`;
+        
+        document.body.appendChild(notification);
+        
+        // Animate in
+        setTimeout(() => {
+            notification.style.transform = 'translateX(0)';
+        }, 100);
+        
+        // Remove after 3 seconds
+        setTimeout(() => {
+            notification.style.transform = 'translateX(100%)';
+            setTimeout(() => {
+                document.body.removeChild(notification);
+            }, 300);
+        }, 3000);
+    }
+    
+    function showThreatHistory() {
+        document.getElementById('threatHistorySection').style.display = 'block';
+        loadThreatHistoryStats();
+        loadThreatHistory(1);
+        
+        // Scroll to history section
+        document.getElementById('threatHistorySection').scrollIntoView({ 
+            behavior: 'smooth', 
+            block: 'start' 
+        });
+    }
+    
+    function closeThreatHistory() {
+        document.getElementById('threatHistorySection').style.display = 'none';
+    }
+    
+    function loadThreatHistoryStats() {
+        fetch(`/api/network-analyzer/threat-history/stats?_t=${Date.now()}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.error) {
+                document.getElementById('threatHistoryStats').innerHTML = `
+                    <p style="color: var(--text-muted);">Unable to load stats: ${data.error}</p>
+                `;
+                return;
+            }
+            
+            const statsHtml = `
+                <div class="stat-card">
+                    <span class="stat-value">${data.total_threats || 0}</span>
+                    <div style="color: var(--text-muted);">Total Threats</div>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-value" style="color: #ff4444;">${data.active_threats || 0}</span>
+                    <div style="color: var(--text-muted);">Active</div>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-value" style="color: var(--accent-color);">${data.dismissed_threats || 0}</span>
+                    <div style="color: var(--text-muted);">Dismissed</div>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-value">${Object.keys(data.threat_types || {}).length}</span>
+                    <div style="color: var(--text-muted);">Threat Types</div>
+                </div>
+            `;
+            
+            document.getElementById('threatHistoryStats').innerHTML = statsHtml;
+        })
+        .catch(error => {
+            document.getElementById('threatHistoryStats').innerHTML = `
+                <p style="color: var(--text-muted);">Error loading stats</p>
+            `;
+        });
+    }
+    
+    function loadThreatHistory(page = 1) {
+        const statusFilter = document.getElementById('historyStatusFilter').value;
+        const params = new URLSearchParams({
+            page: page,
+            per_page: 20,
+            status: statusFilter,
+            _t: Date.now() // Cache busting parameter
+        });
+        
+        fetch(`/api/network-analyzer/threat-history?${params}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.error) {
+                document.getElementById('threatHistoryList').innerHTML = `
+                    <p style="color: var(--text-muted);">Unable to load threat history: ${data.error}</p>
+                `;
+                return;
+            }
+            
+            const threats = data.threats || [];
+            const pagination = data.pagination || {};
+            
+            if (threats.length === 0) {
+                document.getElementById('threatHistoryList').innerHTML = `
+                    <div style="text-align: center; padding: 2rem;">
+                        <i class="fas fa-history" style="font-size: 3rem; color: var(--text-muted); margin-bottom: 1rem;"></i>
+                        <p style="color: var(--text-muted); font-size: 1.1rem;">No threat history found.</p>
+                        <p style="color: var(--text-muted); font-size: 0.9rem;">Threats will appear here as they are detected.</p>
+                    </div>
+                `;
+                document.getElementById('historyPagination').innerHTML = '';
+                return;
+            }
+            
+            // Display threats
+            let html = '<div style="display: grid; gap: 1rem;">';
+            
+            threats.forEach(threat => {
+                const statusColor = threat.status === 'active' ? '#ff4444' : 'var(--accent-color)';
+                const statusIcon = threat.status === 'active' ? 'exclamation-triangle' : 'check-circle';
+                const severityColor = threat.severity === 'HIGH' ? '#ff4444' : 
+                                    threat.severity === 'MEDIUM' ? '#ff9500' : 'var(--primary-color)';
+                const methodIcon = threat.detection_method === 'ml_based' ? 'robot' : 'shield-alt';
+                
+                html += `
+                    <div style="background: rgba(0, 0, 0, 0.3); border: 1px solid var(--border-glow); 
+                                border-radius: 10px; padding: 1.5rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem;">
+                            <div style="flex: 1;">
+                                <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+                                    <h4 style="color: var(--text-light); margin: 0;">${threat.type}</h4>
+                                    <span style="background: ${threat.status === 'active' ? 'rgba(255,68,68,0.2)' : 'rgba(0,255,0,0.2)'}; 
+                                                 color: ${statusColor}; padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.7rem;">
+                                        <i class="fas fa-${statusIcon}"></i> ${threat.status.toUpperCase()}
+                                    </span>
+                                    <span style="background: rgba(${severityColor === '#ff4444' ? '255,68,68' : severityColor === '#ff9500' ? '255,149,0' : '0,255,255'},0.2); 
+                                                 color: ${severityColor}; padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.7rem;">
+                                        ${threat.severity}
+                                    </span>
+                                </div>
+                                
+                                <p style="color: var(--text-muted); margin: 0.5rem 0;">${threat.description}</p>
+                                
+                                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin: 0.5rem 0;">
+                                    ${threat.source_ip ? `<div><strong>Source:</strong> ${threat.source_ip}</div>` : ''}
+                                    ${threat.destination_ip ? `<div><strong>Destination:</strong> ${threat.destination_ip}</div>` : ''}
+                                    <div><strong>Confidence:</strong> ${(threat.confidence * 100).toFixed(1)}%</div>
+                                    <div><strong>Method:</strong> <i class="fas fa-${methodIcon}"></i> ${threat.detection_method.replace('_', ' ')}</div>
+                                </div>
+                            </div>
+                            
+                            <div style="text-align: right; margin-left: 1rem;">
+                                <div style="color: var(--text-muted); font-size: 0.8rem;">
+                                    ${new Date(threat.detected_at).toLocaleString()}
+                                </div>
+                                ${threat.dismissed_at ? `
+                                    <div style="color: var(--accent-color); font-size: 0.8rem; margin-top: 0.25rem;">
+                                        Dismissed: ${new Date(threat.dismissed_at).toLocaleString()}
+                                    </div>
+                                ` : ''}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            html += '</div>';
+            document.getElementById('threatHistoryList').innerHTML = html;
+            
+            // Display pagination
+            if (pagination.pages > 1) {
+                let paginationHtml = '<div style="display: flex; gap: 0.5rem; justify-content: center; align-items: center;">';
+                
+                if (pagination.page > 1) {
+                    paginationHtml += `<button class="btn btn-secondary" onclick="loadThreatHistory(${pagination.page - 1})">Previous</button>`;
+                }
+                
+                paginationHtml += `<span style="color: var(--text-muted);">Page ${pagination.page} of ${pagination.pages} (${pagination.total} total)</span>`;
+                
+                if (pagination.page < pagination.pages) {
+                    paginationHtml += `<button class="btn btn-secondary" onclick="loadThreatHistory(${pagination.page + 1})">Next</button>`;
+                }
+                
+                paginationHtml += '</div>';
+                document.getElementById('historyPagination').innerHTML = paginationHtml;
+            } else {
+                document.getElementById('historyPagination').innerHTML = '';
+            }
+        })
+        .catch(error => {
+            document.getElementById('threatHistoryList').innerHTML = `
+                <p style="color: var(--text-muted);">Error loading threat history</p>
+            `;
+        });
+    }
+    
+    function toggleClearHistoryDropdown() {
+        const dropdown = document.getElementById('clearHistoryDropdown');
+        dropdown.style.display = dropdown.style.display === 'none' ? 'block' : 'none';
+    }
+    
+    function clearThreatHistory(clearType) {
+        // Hide dropdown
+        document.getElementById('clearHistoryDropdown').style.display = 'none';
+        
+        let confirmMessage;
+        let actionDescription;
+        
+        switch(clearType) {
+            case 'all':
+                confirmMessage = 'Are you sure you want to clear ALL threat history?\n\nThis will permanently delete all threat records and cannot be undone.';
+                actionDescription = 'all threat history';
+                break;
+            case 'dismissed':
+                confirmMessage = 'Are you sure you want to clear all DISMISSED threats?\n\nThis will permanently delete all dismissed threat records.';
+                actionDescription = 'dismissed threats';
+                break;
+            case 'active':
+                confirmMessage = 'Are you sure you want to clear all ACTIVE threats?\n\nThis will mark all active threats as dismissed and remove them from history.';
+                actionDescription = 'active threats';
+                break;
+            default:
+                return;
+        }
+        
+        if (!confirm(confirmMessage)) {
+            return;
+        }
+        
+        const clearBtn = document.getElementById('clearHistoryDropdownBtn');
+        const originalText = clearBtn.innerHTML;
+        clearBtn.disabled = true;
+        clearBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Clearing...';
+        
+        const formData = new FormData();
+        formData.append('clear_type', clearType);
+        
+        fetch('/api/network-analyzer/threat-history/clear', {
+            method: 'POST',
+            body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showNotification(`Successfully cleared ${actionDescription} (${data.deleted_count} records)`, 'success');
+                
+                // Force clear the pagination and list first
+                document.getElementById('historyPagination').innerHTML = '';
+                document.getElementById('threatHistoryList').innerHTML = `
+                    <p style="color: var(--text-muted); text-align: center;">Loading updated history...</p>
+                `;
+                
+                // Refresh the history display and stats with a slight delay
+                setTimeout(() => {
+                    loadThreatHistoryStats();
+                    loadThreatHistory(1);
+                }, 500);
+                
+                // If we cleared all history, also refresh the main threat display
+                if (clearType === 'all' || clearType === 'active') {
+                    setTimeout(() => {
+                        loadThreats();
+                    }, 500);
+                }
+            } else {
+                showNotification('Failed to clear history: ' + (data.error || 'Unknown error'), 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showNotification('Failed to clear history: Network error', 'error');
+        })
+        .finally(() => {
+            clearBtn.disabled = false;
+            clearBtn.innerHTML = originalText;
+        });
+    }
+    
+    function performMLAnalysis() {
+        const mlAnalysisBtn = document.getElementById('mlAnalysisBtn');
+        const mlAnalysisResults = document.getElementById('mlAnalysisResults');
+        const mlAnalysisData = document.getElementById('mlAnalysisData');
+        
+        mlAnalysisBtn.disabled = true;
+        mlAnalysisBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Analyzing...';
+        
+        fetch('/api/network-analyzer/ml-analysis', {
+            method: 'POST'
+        })
+        .then(response => response.json())
+        .then(data => {
+            mlAnalysisResults.style.display = 'block';
+            
+            if (data.error) {
+                mlAnalysisData.innerHTML = `
+                    <div style="background: rgba(255, 0, 0, 0.1); border: 1px solid #ff4444; border-radius: 8px; padding: 1rem;">
+                        <p style="color: #ff4444; margin: 0;">ML Analysis failed: ${data.error}</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            if (!data.ml_available) {
+                mlAnalysisData.innerHTML = `
+                    <div style="background: rgba(255, 149, 0, 0.1); border: 1px solid #ff9500; border-radius: 8px; padding: 1rem;">
+                        <p style="color: #ff9500; margin: 0;">ML models not available. Using rule-based detection only.</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            const predictions = data.predictions || [];
+            const summary = data.threat_summary || {};
+            
+            let html = `
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
+                    <div class="stat-card">
+                        <span class="stat-value">${data.total_flows || 0}</span>
+                        <div style="color: var(--text-muted);">Total Flows</div>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-value">${summary.normal || 0}</span>
+                        <div style="color: var(--text-muted);">Normal</div>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-value" style="color: ${summary.attack > 0 ? '#ff4444' : 'var(--accent-color)'};">${summary.attack || 0}</span>
+                        <div style="color: var(--text-muted);">Threats</div>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-value">${data.threat_percentage ? data.threat_percentage.toFixed(1) : 0}%</span>
+                        <div style="color: var(--text-muted);">Threat Rate</div>
+                    </div>
+                </div>
+            `;
+            
+            if (predictions.length > 0) {
+                html += '<h5 style="color: var(--primary-color); margin-bottom: 1rem;">ML Predictions (Grouped by Service):</h5>';
+                
+                // Group predictions by service
+                const groupedPredictions = groupPredictionsByService(predictions);
+                
+                // Show first 5 groups initially
+                groupedPredictions.slice(0, 5).forEach((group, index) => {
+                    const threatColor = group.is_threat ? '#ff4444' : '#00ff00';
+                    const confidenceBar = `
+                        <div style="width: 100%; height: 4px; background: rgba(0,0,0,0.3); border-radius: 2px; margin-top: 0.25rem;">
+                            <div style="width: ${group.avgConfidence * 100}%; height: 100%; background: ${threatColor}; border-radius: 2px;"></div>
+                        </div>
+                    `;
+                    
+                    // Add context and explanation for the network flow
+                    const flowContext = getFlowContext(group);
+                    const serviceExplanation = getServiceExplanation(group.service, group.dst_port);
+                    const ipExplanation = getIPExplanation(group.src_ip, group.dst_ip);
+                    
+                    // Create port summary
+                    const portSummary = group.count > 1 ? 
+                        `${group.count} connections (ports: ${group.ports[0].src_port}-${group.ports[0].dst_port}${group.count > 1 ? ', ...' : ''})` :
+                        `${group.src_port} → ${group.dst_port}`;
+                    
+                    html += `
+                        <div style="background: rgba(0, 0, 0, 0.2); border-radius: 6px; padding: 1rem; margin-bottom: 0.5rem;">
+                            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                                <div style="flex: 1;">
+                                    <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+                                        <strong style="color: ${threatColor};">${group.prediction}</strong>
+                                        <span style="background: ${group.is_threat ? 'rgba(255,68,68,0.2)' : 'rgba(0,255,0,0.2)'}; 
+                                                     color: ${threatColor}; padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.7rem;">
+                                            ${group.is_threat ? 'THREAT' : 'NORMAL'}
+                                        </span>
+                                        ${group.count > 1 ? `<span style="background: rgba(0,255,255,0.2); color: var(--primary-color); 
+                                                                    padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.7rem;">
+                                                                ${group.count} flows
+                                                            </span>` : ''}
+                                    </div>
+                                    
+                                    <div style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 0.5rem;">
+                                        <strong>Connection:</strong> ${group.src_ip} → ${group.dst_ip} (${portSummary})
+                                    </div>
+                                    
+                                    <div style="color: var(--text-light); font-size: 0.85rem; margin-bottom: 0.5rem;">
+                                        <i class="fas fa-info-circle" style="color: var(--primary-color); margin-right: 0.25rem;"></i>
+                                        <strong>Context:</strong> ${flowContext}
+                                    </div>
+                                    
+                                    <div style="color: var(--text-light); font-size: 0.85rem; margin-bottom: 0.5rem;">
+                                        <i class="fas fa-server" style="color: var(--accent-color); margin-right: 0.25rem;"></i>
+                                        <strong>Service:</strong> ${serviceExplanation}
+                                    </div>
+                                    
+                                    <div style="color: var(--text-light); font-size: 0.85rem; margin-bottom: 0.5rem;">
+                                        <i class="fas fa-network-wired" style="color: var(--primary-color); margin-right: 0.25rem;"></i>
+                                        <strong>Network:</strong> ${ipExplanation}
+                                    </div>
+                                    
+                                    ${group.count > 1 ? `
+                                        <div style="margin-top: 0.5rem;">
+                                            <button class="show-ports-btn btn btn-sm" data-group-index="${index}" 
+                                                    style="background: rgba(0,255,255,0.1); border: 1px solid var(--primary-color); 
+                                                           color: var(--primary-color); padding: 0.25rem 0.5rem; font-size: 0.8rem;">
+                                                <i class="fas fa-list"></i> Show ${group.count} port numbers
+                                            </button>
+                                            <div class="ports-detail" id="portsDetail${index}" style="display: none; margin-top: 0.5rem; 
+                                                                                                   background: rgba(0,0,0,0.3); border-radius: 4px; padding: 0.5rem;">
+                                                <div style="color: var(--text-light); font-size: 0.8rem; margin-bottom: 0.5rem;">
+                                                    <strong>Port Details:</strong>
+                                                </div>
+                                                ${group.ports.map((port, portIndex) => `
+                                                    <div style="color: var(--text-muted); font-size: 0.75rem; margin-bottom: 0.25rem;">
+                                                        ${portIndex + 1}. ${group.src_ip}:${port.src_port} → ${group.dst_ip}:${port.dst_port} 
+                                                        (Confidence: ${(port.confidence * 100).toFixed(1)}%)
+                                                    </div>
+                                                `).join('')}
+                                                <button class="hide-ports-btn btn btn-sm" data-group-index="${index}" 
+                                                        style="background: rgba(255,68,68,0.1); border: 1px solid #ff4444; 
+                                                               color: #ff4444; padding: 0.25rem 0.5rem; font-size: 0.8rem; margin-top: 0.25rem;">
+                                                    <i class="fas fa-eye-slash"></i> Hide ports
+                                                </button>
+                                            </div>
+                                        </div>
+                                    ` : ''}
+                                    
+                                    ${confidenceBar}
+                                </div>
+                                <div style="text-align: right; margin-left: 1rem;">
+                                    <span style="color: ${threatColor}; font-weight: bold; font-size: 1.1rem;">${(group.avgConfidence * 100).toFixed(1)}%</span>
+                                    <div style="color: var(--text-muted); font-size: 0.7rem;">Avg Confidence</div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+                
+                // Add expandable section for remaining grouped predictions
+                if (groupedPredictions.length > 5) {
+                    html += `
+                        <div id="hiddenPredictions" style="display: none;">
+                    `;
+                    
+                    groupedPredictions.slice(5).forEach((group, index) => {
+                        const actualIndex = index + 5; // Adjust index for hidden section
+                        const threatColor = group.is_threat ? '#ff4444' : '#00ff00';
+                        const confidenceBar = `
+                            <div style="width: 100%; height: 4px; background: rgba(0,0,0,0.3); border-radius: 2px; margin-top: 0.25rem;">
+                                <div style="width: ${group.avgConfidence * 100}%; height: 100%; background: ${threatColor}; border-radius: 2px;"></div>
+                            </div>
+                        `;
+                        
+                        // Add context and explanation for the network flow
+                        const flowContext = getFlowContext(group);
+                        const serviceExplanation = getServiceExplanation(group.service, group.dst_port);
+                        const ipExplanation = getIPExplanation(group.src_ip, group.dst_ip);
+                        
+                        // Create port summary
+                        const portSummary = group.count > 1 ? 
+                            `${group.count} connections (ports: ${group.ports[0].src_port}-${group.ports[0].dst_port}${group.count > 1 ? ', ...' : ''})` :
+                            `${group.src_port} → ${group.dst_port}`;
+                        
+                        html += `
+                            <div style="background: rgba(0, 0, 0, 0.2); border-radius: 6px; padding: 1rem; margin-bottom: 0.5rem;">
+                                <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                                    <div style="flex: 1;">
+                                        <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+                                            <strong style="color: ${threatColor};">${group.prediction}</strong>
+                                            <span style="background: ${group.is_threat ? 'rgba(255,68,68,0.2)' : 'rgba(0,255,0,0.2)'}; 
+                                                         color: ${threatColor}; padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.7rem;">
+                                                ${group.is_threat ? 'THREAT' : 'NORMAL'}
+                                            </span>
+                                            ${group.count > 1 ? `<span style="background: rgba(0,255,255,0.2); color: var(--primary-color); 
+                                                                        padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.7rem;">
+                                                                    ${group.count} flows
+                                                                </span>` : ''}
+                                        </div>
+                                        
+                                        <div style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 0.5rem;">
+                                            <strong>Connection:</strong> ${group.src_ip} → ${group.dst_ip} (${portSummary})
+                                        </div>
+                                        
+                                        <div style="color: var(--text-light); font-size: 0.85rem; margin-bottom: 0.5rem;">
+                                            <i class="fas fa-info-circle" style="color: var(--primary-color); margin-right: 0.25rem;"></i>
+                                            <strong>Context:</strong> ${flowContext}
+                                        </div>
+                                        
+                                        <div style="color: var(--text-light); font-size: 0.85rem; margin-bottom: 0.5rem;">
+                                            <i class="fas fa-server" style="color: var(--accent-color); margin-right: 0.25rem;"></i>
+                                            <strong>Service:</strong> ${serviceExplanation}
+                                        </div>
+                                        
+                                        <div style="color: var(--text-light); font-size: 0.85rem; margin-bottom: 0.5rem;">
+                                            <i class="fas fa-network-wired" style="color: var(--primary-color); margin-right: 0.25rem;"></i>
+                                            <strong>Network:</strong> ${ipExplanation}
+                                        </div>
+                                        
+                                        ${group.count > 1 ? `
+                                            <div style="margin-top: 0.5rem;">
+                                                <button class="show-ports-btn btn btn-sm" data-group-index="${actualIndex}" 
+                                                        style="background: rgba(0,255,255,0.1); border: 1px solid var(--primary-color); 
+                                                               color: var(--primary-color); padding: 0.25rem 0.5rem; font-size: 0.8rem;">
+                                                    <i class="fas fa-list"></i> Show ${group.count} port numbers
+                                                </button>
+                                                <div class="ports-detail" id="portsDetail${actualIndex}" style="display: none; margin-top: 0.5rem; 
+                                                                                                       background: rgba(0,0,0,0.3); border-radius: 4px; padding: 0.5rem;">
+                                                    <div style="color: var(--text-light); font-size: 0.8rem; margin-bottom: 0.5rem;">
+                                                        <strong>Port Details:</strong>
+                                                    </div>
+                                                    ${group.ports.map((port, portIndex) => `
+                                                        <div style="color: var(--text-muted); font-size: 0.75rem; margin-bottom: 0.25rem;">
+                                                            ${portIndex + 1}. ${group.src_ip}:${port.src_port} → ${group.dst_ip}:${port.dst_port} 
+                                                            (Confidence: ${(port.confidence * 100).toFixed(1)}%)
+                                                        </div>
+                                                    `).join('')}
+                                                    <button class="hide-ports-btn btn btn-sm" data-group-index="${actualIndex}" 
+                                                            style="background: rgba(255,68,68,0.1); border: 1px solid #ff4444; 
+                                                                   color: #ff4444; padding: 0.25rem 0.5rem; font-size: 0.8rem; margin-top: 0.25rem;">
+                                                        <i class="fas fa-eye-slash"></i> Hide ports
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        ` : ''}
+                                        
+                                        ${confidenceBar}
+                                    </div>
+                                    <div style="text-align: right; margin-left: 1rem;">
+                                        <span style="color: ${threatColor}; font-weight: bold; font-size: 1.1rem;">${(group.avgConfidence * 100).toFixed(1)}%</span>
+                                        <div style="color: var(--text-muted); font-size: 0.7rem;">Avg Confidence</div>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    
+                    html += `</div>`;
+                    
+                    html += `
+                        <div style="text-align: center; margin-top: 1rem;">
+                            <button id="showMorePredictionsBtn" class="btn btn-secondary" style="font-size: 0.9rem; padding: 0.5rem 1rem;">
+                                <i class="fas fa-chevron-down"></i> Show ${groupedPredictions.length - 5} more service groups
+                            </button>
+                            <button id="showLessPredictionsBtn" class="btn btn-secondary" style="font-size: 0.9rem; padding: 0.5rem 1rem; display: none;">
+                                <i class="fas fa-chevron-up"></i> Show less service groups
+                            </button>
+                        </div>
+                    `;
+                }
+            } else {
+                html += '<p style="color: var(--text-muted);">No network flows to analyze.</p>';
+            }
+            
+            mlAnalysisData.innerHTML = html;
+            
+            // Add event listeners for show more/less predictions
+            const showMorePredictionsBtn = document.getElementById('showMorePredictionsBtn');
+            const showLessPredictionsBtn = document.getElementById('showLessPredictionsBtn');
+            const hiddenPredictions = document.getElementById('hiddenPredictions');
+            
+            if (showMorePredictionsBtn) {
+                showMorePredictionsBtn.addEventListener('click', function() {
+                    hiddenPredictions.style.display = 'block';
+                    showMorePredictionsBtn.style.display = 'none';
+                    showLessPredictionsBtn.style.display = 'inline-block';
+                });
+            }
+            
+            if (showLessPredictionsBtn) {
+                showLessPredictionsBtn.addEventListener('click', function() {
+                    hiddenPredictions.style.display = 'none';
+                    showMorePredictionsBtn.style.display = 'inline-block';
+                    showLessPredictionsBtn.style.display = 'none';
+                    
+                    // Scroll back to the ML analysis section
+                    document.getElementById('mlAnalysisResults').scrollIntoView({ 
+                        behavior: 'smooth', 
+                        block: 'start' 
+                    });
+                });
+            }
+            
+            // Add event listeners for port show/hide buttons
+            document.querySelectorAll('.show-ports-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const groupIndex = this.dataset.groupIndex;
+                    const portsDetail = document.getElementById(`portsDetail${groupIndex}`);
+                    portsDetail.style.display = 'block';
+                    this.style.display = 'none';
+                });
+            });
+            
+            document.querySelectorAll('.hide-ports-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const groupIndex = this.dataset.groupIndex;
+                    const portsDetail = document.getElementById(`portsDetail${groupIndex}`);
+                    const showBtn = document.querySelector(`.show-ports-btn[data-group-index="${groupIndex}"]`);
+                    portsDetail.style.display = 'none';
+                    showBtn.style.display = 'inline-block';
+                });
+            });
+        })
+        .catch(error => {
+            mlAnalysisResults.style.display = 'block';
+            mlAnalysisData.innerHTML = `
+                <div style="background: rgba(255, 0, 0, 0.1); border: 1px solid #ff4444; border-radius: 8px; padding: 1rem;">
+                    <p style="color: #ff4444; margin: 0;">ML Analysis failed: Network error</p>
+                </div>
+            `;
+        })
+        .finally(() => {
+            mlAnalysisBtn.disabled = false;
+            mlAnalysisBtn.innerHTML = '<i class="fas fa-brain"></i> ML Analysis';
+        });
+    }
+    
+    function startAnalysis() {
+        const interface = document.getElementById('interfaceSelect').value;
+        const duration = parseInt(document.getElementById('durationSelect').value);
+        
+        if (!interface) {
+            alert('Please select a network interface');
+            return;
+        }
+        
+        // Show progress
+        document.getElementById('analysisProgress').style.display = 'block';
+        document.getElementById('analysisResults').style.display = 'none';
+        document.getElementById('analyzeBtn').style.display = 'none';
+        document.getElementById('stopAnalysisBtn').style.display = 'inline-block';
+        
+        // Start progress animation
+        let progress = 0;
+        const progressFill = document.getElementById('progressFill');
+        const analysisStatus = document.getElementById('analysisStatus');
+        
+        progressInterval = setInterval(() => {
+            progress += (100 / duration);
+            if (progress > 100) progress = 100;
+            
+            progressFill.style.width = progress + '%';
+            analysisStatus.textContent = `Analyzing traffic on ${interface}... ${Math.round(progress)}%`;
+        }, 1000);
+        
+        // Start analysis
+        const formData = new FormData();
+        formData.append('interface', interface);
+        formData.append('duration', duration);
+        
+        fetch('/api/network-analyzer/analyze', {
+            method: 'POST',
+            body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+            clearInterval(progressInterval);
+            
+            document.getElementById('analysisProgress').style.display = 'none';
+            document.getElementById('analysisResults').style.display = 'block';
+            document.getElementById('analyzeBtn').style.display = 'inline-block';
+            document.getElementById('stopAnalysisBtn').style.display = 'none';
+            
+            if (data.error) {
+                document.getElementById('analysisData').innerHTML = `
+                    <div style="background: rgba(255, 0, 0, 0.1); border: 1px solid #ff4444; border-radius: 8px; padding: 1rem;">
+                        <p style="color: #ff4444; margin: 0;">Analysis failed: ${data.error}</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            // Display results
+            let resultsHtml = `
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
+                    <div class="stat-card">
+                        <span class="stat-value">${data.total_packets || 0}</span>
+                        <div style="color: var(--text-muted);">Total Packets</div>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-value">${data.packets_per_second || 0}</span>
+                        <div style="color: var(--text-muted);">Packets/sec</div>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-value">${data.bandwidth_mbps || 0}</span>
+                        <div style="color: var(--text-muted);">Mbps</div>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-value" style="color: ${data.threats_detected > 0 ? '#ff4444' : 'var(--accent-color)'};">${data.threats_detected || 0}</span>
+                        <div style="color: var(--text-muted);">Threats</div>
+                    </div>
+                </div>
+                
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
+                    <div class="stat-card">
+                        <span class="stat-value">${data.tcp_packets || 0}</span>
+                        <div style="color: var(--text-muted);">TCP Packets</div>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-value">${data.udp_packets || 0}</span>
+                        <div style="color: var(--text-muted);">UDP Packets</div>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-value">${data.unique_sources ? data.unique_sources.length : 0}</span>
+                        <div style="color: var(--text-muted);">Unique Sources</div>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-value">${data.ports_accessed ? data.ports_accessed.length : 0}</span>
+                        <div style="color: var(--text-muted);">Ports Accessed</div>
+                    </div>
+                </div>
+            `;
+            
+            // Show suspicious activity if any
+            if (data.suspicious_activity && data.suspicious_activity.length > 0) {
+                resultsHtml += `
+                    <div style="background: rgba(255, 165, 0, 0.1); border: 1px solid #FFA500; border-radius: 8px; padding: 1rem; margin-top: 1rem;">
+                        <h5 style="color: #FFA500; margin-bottom: 1rem;">
+                            <i class="fas fa-exclamation-triangle"></i> Suspicious Activity Detected
+                        </h5>
+                `;
+                
+                data.suspicious_activity.slice(0, 5).forEach(activity => {
+                    resultsHtml += `
+                        <div style="background: rgba(0, 0, 0, 0.2); border-radius: 6px; padding: 0.5rem; margin-bottom: 0.5rem;">
+                            <strong style="color: #FFA500;">${activity.type}</strong>
+                            <div style="color: var(--text-muted); font-size: 0.9rem;">
+                                ${activity.source} → ${activity.destination}
+                                ${activity.port ? ` (Port: ${activity.port})` : ''}
+                            </div>
+                        </div>
+                    `;
+                });
+                
+                if (data.suspicious_activity.length > 5) {
+                    resultsHtml += `<p style="color: #FFA500; text-align: center; margin: 0.5rem 0 0 0;">... and ${data.suspicious_activity.length - 5} more suspicious activities</p>`;
+                }
+                
+                resultsHtml += '</div>';
+            }
+            
+            document.getElementById('analysisData').innerHTML = resultsHtml;
+            
+            // Refresh other data
+            loadNetworkStatus();
+            loadThreats();
+        })
+        .catch(error => {
+            clearInterval(progressInterval);
+            
+            document.getElementById('analysisProgress').style.display = 'none';
+            document.getElementById('analysisResults').style.display = 'block';
+            document.getElementById('analyzeBtn').style.display = 'inline-block';
+            document.getElementById('stopAnalysisBtn').style.display = 'none';
+            
+            document.getElementById('analysisData').innerHTML = `
+                <div style="background: rgba(255, 0, 0, 0.1); border: 1px solid #ff4444; border-radius: 8px; padding: 1rem;">
+                    <p style="color: #ff4444; margin: 0;">Analysis failed: Network error</p>
+                </div>
+            `;
+        });
+    }
+    
+    function stopAnalysis() {
+        if (progressInterval) {
+            clearInterval(progressInterval);
+        }
+        
+        document.getElementById('analysisProgress').style.display = 'none';
+        document.getElementById('analyzeBtn').style.display = 'inline-block';
+        document.getElementById('stopAnalysisBtn').style.display = 'none';
+    }
+});
+</script>
+{% endblock %}

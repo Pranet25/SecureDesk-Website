@@ -1,0 +1,1071 @@
+{% extends "base.html" %}
+
+{% block title %}Phishing Simulation - SecureDesk{% endblock %}
+
+{% block extra_css %}
+<style>
+    .module-header {
+        text-align: center;
+        padding: 2rem 0;
+        border-bottom: 1px solid var(--border-glow);
+        margin-bottom: 2rem;
+    }
+
+    .module-header h1 {
+        font-family: 'Orbitron', monospace;
+        font-size: 2.5rem;
+        color: var(--primary-color);
+        margin-bottom: 0.5rem;
+    }
+
+    .module-content {
+        background: rgba(10, 10, 10, 0.8);
+        backdrop-filter: blur(10px);
+        border: 1px solid var(--border-glow);
+        border-radius: 15px;
+        padding: 2rem;
+        margin-bottom: 2rem;
+    }
+
+    .simulation-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 1.5rem;
+        margin-bottom: 2rem;
+    }
+
+    .simulation-card {
+        background: rgba(0, 0, 0, 0.3);
+        border: 1px solid var(--border-glow);
+        border-radius: 10px;
+        padding: 1.5rem;
+        transition: all 0.3s ease;
+        cursor: pointer;
+    }
+
+    .simulation-card:hover {
+        border-color: var(--primary-color);
+        transform: translateY(-2px);
+    }
+
+    .simulation-card h4 {
+        color: var(--primary-color);
+        margin-bottom: 1rem;
+        font-family: 'Orbitron', monospace;
+    }
+
+    .difficulty-badge {
+        display: inline-block;
+        padding: 0.3rem 0.8rem;
+        border-radius: 15px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        margin-bottom: 1rem;
+    }
+
+    .difficulty-easy {
+        background: rgba(0, 255, 0, 0.2);
+        color: var(--accent-color);
+        border: 1px solid var(--accent-color);
+    }
+
+    .difficulty-medium {
+        background: rgba(255, 255, 0, 0.2);
+        color: #ffff00;
+        border: 1px solid #ffff00;
+    }
+
+    .difficulty-hard {
+        background: rgba(255, 0, 0, 0.2);
+        color: #ff4444;
+        border: 1px solid #ff4444;
+    }
+
+    .progress-section {
+        background: rgba(0, 0, 0, 0.3);
+        border-radius: 10px;
+        padding: 1.5rem;
+        margin-bottom: 2rem;
+    }
+
+    .progress-bar {
+        background: rgba(0, 0, 0, 0.5);
+        border-radius: 10px;
+        height: 20px;
+        overflow: hidden;
+        margin-bottom: 0.5rem;
+    }
+
+    .progress-fill {
+        background: var(--primary-color);
+        height: 100%;
+        border-radius: 10px;
+        transition: width 0.3s ease;
+    }
+
+    .scenario-display {
+        background: rgba(0, 0, 0, 0.5);
+        border: 1px solid var(--border-glow);
+        border-radius: 10px;
+        padding: 2rem;
+        margin-bottom: 2rem;
+        display: none;
+    }
+
+    .email-preview {
+        background: white;
+        color: #333;
+        border-radius: 8px;
+        padding: 1.5rem;
+        margin: 1rem 0;
+        font-family: Arial, sans-serif;
+    }
+
+    .email-header {
+        border-bottom: 1px solid #ddd;
+        padding-bottom: 1rem;
+        margin-bottom: 1rem;
+    }
+
+    .email-subject {
+        font-weight: bold;
+        font-size: 1.1rem;
+        margin-bottom: 0.5rem;
+    }
+
+    .email-from {
+        color: #999;
+        font-size: 0.9rem;
+    }
+
+    .action-buttons {
+        display: flex;
+        gap: 1rem;
+        flex-wrap: wrap;
+        margin-top: 2rem;
+    }
+
+    .action-btn {
+        flex: 1;
+        min-width: 150px;
+        padding: 1rem;
+        border: 1px solid var(--border-glow);
+        background: rgba(0, 0, 0, 0.3);
+        color: var(--text-light);
+        border-radius: 8px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        text-align: center;
+    }
+
+    .action-btn:hover {
+        border-color: var(--primary-color);
+        background: rgba(0, 255, 255, 0.1);
+    }
+
+    .action-btn.dangerous:hover {
+        border-color: #ff4444;
+        background: rgba(255, 68, 68, 0.1);
+    }
+
+    .action-btn.safe:hover {
+        border-color: var(--accent-color);
+        background: rgba(0, 255, 0, 0.1);
+    }
+
+    .result-display {
+        background: rgba(0, 0, 0, 0.5);
+        border: 1px solid var(--border-glow);
+        border-radius: 10px;
+        padding: 2rem;
+        margin-top: 2rem;
+        display: none;
+        color: white;
+    }
+
+    .result-correct {
+        border-color: var(--accent-color);
+        background: rgba(0, 255, 0, 0.1);
+    }
+
+    .result-incorrect {
+        border-color: #ff4444;
+        background: rgba(255, 68, 68, 0.1);
+    }
+
+    .insights-section {
+        background: rgba(0, 0, 0, 0.3);
+        border-radius: 10px;
+        padding: 1.5rem;
+        margin-top: 1rem;
+        color: white;
+    }
+
+    .insight-tip {
+        background: rgba(0, 255, 255, 0.1);
+        border-left: 3px solid var(--primary-color);
+        padding: 1rem;
+        margin: 0.5rem 0;
+        border-radius: 0 8px 8px 0;
+    }
+
+    .behavioral-data {
+        font-size: 0.9rem;
+        color: white !important;
+        margin-top: 1rem;
+        padding: 1rem;
+        background: rgba(0, 0, 0, 0.2);
+        border-radius: 8px;
+    }
+
+    .loading-spinner {
+        display: inline-block;
+        width: 20px;
+        height: 20px;
+        border: 3px solid rgba(0, 255, 255, 0.3);
+        border-radius: 50%;
+        border-top-color: var(--primary-color);
+        animation: spin 1s ease-in-out infinite;
+    }
+
+    @keyframes spin {
+        to { transform: rotate(360deg); }
+    }
+
+    .score-display {
+        text-align: center;
+        padding: 1rem;
+        background: rgba(0, 0, 0, 0.3);
+        border-radius: 10px;
+        margin: 1rem 0;
+    }
+
+    .score-value {
+        font-size: 2rem;
+        font-weight: bold;
+        color: var(--primary-color);
+        font-family: 'Orbitron', monospace;
+    }
+
+    .score-change {
+        font-size: 1.2rem;
+        margin-top: 0.5rem;
+    }
+
+    .score-positive {
+        color: var(--accent-color);
+    }
+
+    .score-negative {
+        color: #ff4444;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="module-header">
+        <h1><i class="fas fa-user-secret"></i> Phishing Simulation</h1>
+        <p style="color: var(--text-light);">AI-powered interactive training to enhance phishing detection skills</p>
+    </div>
+
+    <!-- API Key Warning -->
+    <div id="phishing-api-warning" class="module-content" style="display: none; background: rgba(255, 255, 0, 0.1); border: 1px solid #ffff00;">
+        <h3 style="color: #ffff00; margin-bottom: 1rem;">
+            <i class="fas fa-exclamation-triangle"></i> AI Scenario Generation Disabled
+        </h3>
+        <p style="color: #ffff00; margin-bottom: 1rem;">
+            Dynamic AI-generated phishing scenarios and advanced behavioral analysis are currently disabled because no Gemini API key is configured.
+        </p>
+        <p style="color: var(--text-light); margin-bottom: 1rem;">
+            Without a valid API key, you'll only get basic template scenarios and limited behavioral insights. To enable full AI capabilities:
+        </p>
+        <ol style="color: var(--text-light); margin-left: 1.5rem; margin-bottom: 1rem;">
+            <li>Get a free API key from <a href="https://aistudio.google.com/app/apikey" target="_blank" style="color: var(--accent-color);">Google AI Studio</a></li>
+            <li>Go to <a href="{{ url_for('profile_setup') }}" style="color: var(--accent-color);">Profile Settings</a></li>
+            <li>Enter your API key in the Gemini API Configuration section</li>
+        </ol>
+    </div>
+
+    <!-- Progress Section -->
+    <div class="module-content">
+        <h3 style="color: var(--primary-color); margin-bottom: 1rem;">
+            <i class="fas fa-graduation-cap"></i> Your Progress
+        </h3>
+        <div class="progress-section">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                <span style="color: var(--text-light);">Cybersecurity Awareness Score (CAS)</span>
+                <span id="current-score" style="color: var(--primary-color);">Loading...</span>
+            </div>
+            <div class="progress-bar">
+                <div id="progress-fill" class="progress-fill" style="width: 0%;"></div>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: 1rem;">
+                <div style="text-align: center;">
+                    <div style="color: var(--text-light); font-size: 0.8rem;">Accuracy</div>
+                    <div id="accuracy-score" style="color: var(--primary-color); font-weight: bold;">-</div>
+                </div>
+                <div style="text-align: center;">
+                    <div style="color: var(--text-light); font-size: 0.8rem;">Reaction Time</div>
+                    <div id="reaction-score" style="color: var(--primary-color); font-weight: bold;">-</div>
+                </div>
+                <div style="text-align: center;">
+                    <div style="color: var(--text-light); font-size: 0.8rem;">Learning Rate</div>
+                    <div id="learning-score" style="color: var(--primary-color); font-weight: bold;">-</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Simulation Selection -->
+    <div id="simulation-selection" class="module-content">
+        <h3 style="color: var(--primary-color); margin-bottom: 1rem;">
+            <i class="fas fa-play-circle"></i> Available Simulations
+        </h3>
+        <div class="simulation-grid">
+            <div class="simulation-card" onclick="startSimulation('email', 'easy')">
+                <h4><i class="fas fa-envelope"></i> Email Phishing</h4>
+                <span class="difficulty-badge difficulty-easy">Easy</span>
+                <p style="color: var(--text-light); margin-bottom: 1rem;">
+                    Learn to identify suspicious emails and phishing attempts in your inbox.
+                </p>
+                <button class="btn btn-primary" style="width: 100%;">Start Simulation</button>
+            </div>
+
+            <div class="simulation-card" onclick="startSimulation('email', 'medium')">
+                <h4><i class="fas fa-envelope-open"></i> Advanced Email</h4>
+                <span class="difficulty-badge difficulty-medium">Medium</span>
+                <p style="color: var(--text-light); margin-bottom: 1rem;">
+                    Detect sophisticated email attacks with subtle indicators.
+                </p>
+                <button class="btn btn-primary" style="width: 100%;">Start Simulation</button>
+            </div>
+
+            <div class="simulation-card" onclick="startSimulation('email', 'hard')">
+                <h4><i class="fas fa-user-secret"></i> Expert Level</h4>
+                <span class="difficulty-badge difficulty-hard">Hard</span>
+                <p style="color: var(--text-light); margin-bottom: 1rem;">
+                    Challenge yourself with highly sophisticated phishing attempts.
+                </p>
+                <button class="btn btn-primary" style="width: 100%;">Start Simulation</button>
+            </div>
+
+            <div class="simulation-card" onclick="startSimulation('sms', 'easy')">
+                <h4><i class="fas fa-mobile-alt"></i> SMS Phishing</h4>
+                <span class="difficulty-badge difficulty-easy">Easy</span>
+                <p style="color: var(--text-light); margin-bottom: 1rem;">
+                    Identify malicious text messages and mobile-based attacks.
+                </p>
+                <button class="btn btn-primary" style="width: 100%;">Start Simulation</button>
+            </div>
+
+            <div class="simulation-card" onclick="startSimulation('sms', 'medium')">
+                <h4><i class="fas fa-sms"></i> Advanced SMS</h4>
+                <span class="difficulty-badge difficulty-medium">Medium</span>
+                <p style="color: var(--text-light); margin-bottom: 1rem;">
+                    Detect sophisticated SMS attacks with subtle social engineering.
+                </p>
+                <button class="btn btn-primary" style="width: 100%;">Start Simulation</button>
+            </div>
+
+            <div class="simulation-card" onclick="startSimulation('sms', 'hard')">
+                <h4><i class="fas fa-mobile"></i> Expert SMS</h4>
+                <span class="difficulty-badge difficulty-hard">Hard</span>
+                <p style="color: var(--text-light); margin-bottom: 1rem;">
+                    Challenge yourself with highly convincing mobile phishing attempts.
+                </p>
+                <button class="btn btn-primary" style="width: 100%;">Start Simulation</button>
+            </div>
+
+            <div class="simulation-card" onclick="startSimulation('website', 'easy')">
+                <h4><i class="fas fa-globe"></i> Website Spoofing</h4>
+                <span class="difficulty-badge difficulty-easy">Easy</span>
+                <p style="color: var(--text-light); margin-bottom: 1rem;">
+                    Detect fake websites that mimic legitimate services and platforms.
+                </p>
+                <button class="btn btn-primary" style="width: 100%;">Start Simulation</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scenario Display -->
+    <div id="scenario-display" class="scenario-display">
+        <h3 style="color: var(--primary-color); margin-bottom: 1rem;">
+            <i class="fas fa-eye"></i> Analyze This Message
+        </h3>
+        <div id="scenario-content"></div>
+
+        
+        <div class="action-buttons">
+            <div class="action-btn dangerous" onclick="takeAction('click')">
+                <i class="fas fa-mouse-pointer"></i><br>
+                <strong>Click Link</strong><br>
+                <small>Follow the link in the message</small>
+            </div>
+            <div class="action-btn safe" onclick="takeAction('report')">
+                <i class="fas fa-flag"></i><br>
+                <strong>Report Phishing</strong><br>
+                <small>Report as suspicious</small>
+            </div>
+            <div class="action-btn" onclick="takeAction('delete')">
+                <i class="fas fa-trash"></i><br>
+                <strong>Delete</strong><br>
+                <small>Delete the message</small>
+            </div>
+            <div class="action-btn" onclick="takeAction('ignore')">
+                <i class="fas fa-eye-slash"></i><br>
+                <strong>Ignore</strong><br>
+                <small>Take no action</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- Result Display -->
+    <div id="result-display" class="result-display">
+        <div id="result-content"></div>
+        <div class="score-display">
+            <div class="score-value" id="score-change">+0</div>
+            <div style="color: var(--text-light);">Score Change</div>
+        </div>
+        <button class="btn btn-primary" onclick="startNewSimulation()" style="margin-top: 1rem;">
+            <i class="fas fa-redo"></i> Try Another Simulation
+        </button>
+    </div>
+
+    <!-- Insights Section -->
+    <div id="insights-section" class="module-content" style="display: none;">
+        <h3 style="color: var(--primary-color); margin-bottom: 1rem;">
+            <i class="fas fa-lightbulb"></i> Personalized Insights
+        </h3>
+        <div id="insights-content"></div>
+    </div>
+
+    <div style="text-align: center; margin-top: 2rem;">
+        <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left"></i> Back to Dashboard
+        </a>
+    </div>
+</div>
+
+<script>
+let currentScenario = null;
+let startTime = null;
+let behavioralData = {
+    mouseMovements: [],
+    clickTimes: [],
+    hoverTimes: {},
+    scrollEvents: [],
+    keystrokes: [],
+    focusEvents: [],
+    hesitationPoints: [],
+    readingPattern: []
+};
+
+// Load user progress on page load
+document.addEventListener('DOMContentLoaded', function() {
+    // Check if user has API key and show warning if not
+    checkPhishingApiKeyStatus();
+    
+    loadUserProgress();
+    loadInsights();
+    
+    // Enhanced behavioral tracking
+    setupBehavioralTracking();
+    
+    // Add visual feedback for tracking (for debugging)
+    if (window.location.search.includes('debug=true')) {
+        setInterval(() => {
+            if (currentScenario) {
+                console.log('Live behavioral data:', {
+                    mouseMovements: behavioralData.mouseMovements.length,
+                    hesitationPoints: behavioralData.hesitationPoints.length,
+                    hoverTimes: Object.keys(behavioralData.hoverTimes).length,
+                    scrollEvents: behavioralData.scrollEvents.length
+                });
+            }
+        }, 2000);
+    }
+});
+
+async function loadUserProgress() {
+    try {
+        const response = await fetch('/api/phishing/score');
+        const data = await response.json();
+        
+        if (data.cas !== undefined) {
+            document.getElementById('current-score').textContent = data.cas.toFixed(1) + '%';
+            document.getElementById('progress-fill').style.width = data.cas + '%';
+            
+            // Update breakdown scores
+            document.getElementById('accuracy-score').textContent = (data.breakdown.accuracy * 100).toFixed(0) + '%';
+            document.getElementById('reaction-score').textContent = (data.breakdown.reaction_time * 100).toFixed(0) + '%';
+            document.getElementById('learning-score').textContent = (data.breakdown.learning_rate * 100).toFixed(0) + '%';
+        }
+    } catch (error) {
+        console.error('Error loading progress:', error);
+        document.getElementById('current-score').textContent = '50.0%';
+    }
+}
+
+async function loadInsights() {
+    try {
+        const response = await fetch('/api/phishing/insights');
+        const data = await response.json();
+        
+        if (data.tips && data.tips.length > 0) {
+            const insightsSection = document.getElementById('insights-section');
+            const insightsContent = document.getElementById('insights-content');
+            
+            let html = '<div class="insights-section">';
+            html += '<h4 style="color: var(--primary-color); margin-bottom: 1rem;">💡 Tips for You</h4>';
+            
+            data.tips.forEach(tip => {
+                html += `<div class="insight-tip">${tip}</div>`;
+            });
+            
+            if (data.failure_modes && data.failure_modes.length > 0) {
+                html += '<h4 style="color: #ffff00; margin-top: 1.5rem; margin-bottom: 1rem;">⚠️ Areas to Focus On</h4>';
+                data.failure_modes.forEach(mode => {
+                    html += `<div style="color: white; margin: 0.5rem 0;">• ${mode.replace('_', ' ')}</div>`;
+                });
+            }
+            
+            html += '</div>';
+            insightsContent.innerHTML = html;
+            insightsSection.style.display = 'block';
+        }
+    } catch (error) {
+        console.error('Error loading insights:', error);
+    }
+}
+
+async function startSimulation(type, difficulty) {
+    // Show loading
+    document.getElementById('simulation-selection').style.display = 'none';
+    document.getElementById('scenario-display').style.display = 'block';
+    document.getElementById('scenario-content').innerHTML = '<div class="loading-spinner"></div> Generating scenario...';
+    
+    // Reset behavioral data
+    behavioralData = {
+        mouseMovements: [],
+        clickTimes: [],
+        hoverTimes: {},
+        scrollEvents: [],
+        keystrokes: [],
+        focusEvents: [],
+        hesitationPoints: [],
+        readingPattern: []
+    };
+    startTime = Date.now();
+    
+    try {
+        const response = await fetch('/api/phishing/generate', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                scenario_type: type,
+                difficulty: difficulty,
+                context: {
+                    organization: "TechCorp Industries",
+                    user_role: "employee"
+                },
+                use_llm: true
+            })
+        });
+        
+        const data = await response.json();
+        
+        if (data.scenario_id) {
+            currentScenario = data;
+            displayScenario(data);
+        } else {
+            throw new Error(data.error || 'Failed to generate scenario');
+        }
+    } catch (error) {
+        console.error('Error generating scenario:', error);
+        document.getElementById('scenario-content').innerHTML = 
+            '<div style="color: #ff4444;">Error generating scenario. Please try again.</div>';
+    }
+}
+
+function displayScenario(scenario) {
+    const content = document.getElementById('scenario-content');
+    const payload = scenario.payload;
+    
+    let html = '';
+    
+    if (payload.subject) {
+        // Email scenario
+        html = `
+            <div class="email-preview">
+                <div class="email-header">
+                    <div class="email-subject">${payload.subject}</div>
+                    <div class="email-from">From: ${payload.from_address || 'unknown@sender.com'}</div>
+                </div>
+                <div class="email-body">
+                    ${payload.body_html || payload.text || 'No content available'}
+                </div>
+            </div>
+        `;
+    } else if (payload.text) {
+        // SMS scenario
+        html = `
+            <div style="background: #f0f0f0; color: #333; padding: 1rem; border-radius: 8px; max-width: 300px; margin: 1rem auto;">
+                <div style="font-size: 0.9rem; color: #999; margin-bottom: 0.5rem;">SMS Message</div>
+                <div>${payload.text}</div>
+            </div>
+        `;
+    }
+    
+    // Add indicators for educational purposes (hidden initially)
+    if (scenario.metadata && scenario.metadata.indicators) {
+        html += `
+            <div style="margin-top: 1rem; padding: 1rem; background: rgba(0,0,0,0.2); border-radius: 8px; display: none;" id="indicators-hint">
+                <strong>🔍 Look for these indicators:</strong>
+                <ul style="margin-top: 0.5rem;">
+                    ${scenario.metadata.indicators.map(indicator => `<li>${indicator}</li>`).join('')}
+                </ul>
+            </div>
+        `;
+    }
+    
+    content.innerHTML = html;
+}
+
+async function takeAction(action) {
+    if (!currentScenario) return;
+    
+    const decisionTime = Date.now() - startTime;
+    
+    // Comprehensive behavioral analysis with debugging
+    const totalMouseDistance = calculateMouseDistance(behavioralData.mouseMovements);
+    const averageMouseSpeed = totalMouseDistance / (decisionTime / 1000);
+    const hesitationTime = behavioralData.hesitationPoints.reduce((sum, point) => sum + point.duration, 0);
+    const totalHoverTime = Object.values(behavioralData.hoverTimes).reduce((sum, hover) => sum + (hover.totalTime || 0), 0);
+    const scrollActivity = behavioralData.scrollEvents.length;
+    const keystrokeActivity = behavioralData.keystrokes.length;
+    
+    // Debug logging
+    console.log('Behavioral Data Debug:', {
+        decisionTime: decisionTime,
+        mouseMovements: behavioralData.mouseMovements.length,
+        totalMouseDistance: totalMouseDistance,
+        hesitationPoints: behavioralData.hesitationPoints.length,
+        hesitationTime: hesitationTime,
+        hoverTimes: behavioralData.hoverTimes,
+        totalHoverTime: totalHoverTime,
+        scrollEvents: scrollActivity,
+        keystrokes: keystrokeActivity
+    });
+    
+    // Behavioral patterns analysis
+    const behavioralPatterns = analyzeBehavioralPatterns(behavioralData, decisionTime);
+    
+    // Collect comprehensive behavioral metadata
+    const metadata = {
+        decision_time_ms: decisionTime,
+        mouse_movements: behavioralData.mouseMovements.length,
+        mouse_distance_pixels: totalMouseDistance,
+        average_mouse_speed: averageMouseSpeed,
+        hesitation_time_ms: hesitationTime,
+        hesitation_points: behavioralData.hesitationPoints.length,
+        total_hover_time_ms: totalHoverTime,
+        hover_events: Object.keys(behavioralData.hoverTimes).length,
+        scroll_events: scrollActivity,
+        keystroke_events: keystrokeActivity,
+        click_events: behavioralData.clickTimes.length,
+        focus_changes: behavioralData.focusEvents.length,
+        reading_pattern_points: behavioralData.readingPattern.length,
+        behavioral_patterns: behavioralPatterns,
+        viewport_size: {
+            width: window.innerWidth,
+            height: window.innerHeight
+        },
+        user_agent: navigator.userAgent,
+        timestamp: new Date().toISOString(),
+        session_duration: decisionTime
+    };
+    
+    try {
+        const response = await fetch('/api/phishing/submit_response', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                scenario_id: currentScenario.scenario_id,
+                user_action: action,
+                metadata: metadata
+            })
+        });
+        
+        const result = await response.json();
+        displayResult(result, decisionTime);
+        
+        // Reload progress
+        setTimeout(loadUserProgress, 1000);
+        setTimeout(loadInsights, 1500);
+        
+    } catch (error) {
+        console.error('Error submitting response:', error);
+    }
+}
+
+function displayResult(result, decisionTime) {
+    document.getElementById('scenario-display').style.display = 'none';
+    
+    const resultDisplay = document.getElementById('result-display');
+    const resultContent = document.getElementById('result-content');
+    const scoreChange = document.getElementById('score-change');
+    
+    // Show indicators now
+    const indicatorsHint = document.getElementById('indicators-hint');
+    if (indicatorsHint) {
+        indicatorsHint.style.display = 'block';
+    }
+    
+    resultDisplay.className = 'result-display ' + (result.is_correct ? 'result-correct' : 'result-incorrect');
+    
+    let html = `
+        <h3 style="color: ${result.is_correct ? 'var(--accent-color)' : '#ff4444'};">
+            ${result.is_correct ? '✅ Correct!' : '❌ Incorrect'}
+        </h3>
+        <p style="font-size: 1.1rem; margin: 1rem 0; color: white;">${result.explanation}</p>
+    `;
+    
+    // Add comprehensive behavioral insights
+    const mouseDistance = calculateMouseDistance(behavioralData.mouseMovements);
+    const hesitationTime = behavioralData.hesitationPoints.reduce((sum, point) => sum + point.duration, 0);
+    const totalHoverTime = Object.values(behavioralData.hoverTimes).reduce((sum, hover) => sum + (hover.totalTime || 0), 0);
+    const patterns = analyzeBehavioralPatterns(behavioralData, decisionTime);
+    
+    html += `
+        <div class="behavioral-data">
+            <strong>📊 Behavioral Intelligence Analysis:</strong><br>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 0.5rem;">
+                <div>
+                    <strong>Decision Metrics:</strong><br>
+                    • Mouse Distance: ${mouseDistance.toFixed(0)}px<br>
+                    • Mouse Movements: ${behavioralData.mouseMovements.length}<br>
+                    • Hesitation Time: ${(hesitationTime / 1000).toFixed(1)}s<br>
+                    • Hesitation Points: ${behavioralData.hesitationPoints.length}<br>
+                    • Total Hover Time: ${(totalHoverTime / 1000).toFixed(1)}s<br>
+                    • Hover Events: ${Object.keys(behavioralData.hoverTimes).length}<br>
+                </div>
+                <div>
+                    <strong>Behavioral Profile:</strong><br>
+                    • Decision Style: ${patterns.decision_style}<br>
+                    • Confidence: ${patterns.confidence_level}<br>
+                    • Risk Awareness: ${patterns.risk_awareness}<br>
+                    • Attention to Detail: ${patterns.attention_to_detail}<br>
+                    • Impulsiveness: ${patterns.impulsiveness}<br>
+                </div>
+            </div>
+            <div style="margin-top: 1rem; padding: 0.5rem; background: rgba(0,255,255,0.1); border-radius: 5px; color: white;">
+                <strong>🧠 AI Insight:</strong> ${generateBehavioralInsight(patterns, result.is_correct, decisionTime)}
+            </div>
+        </div>
+    `;
+    
+    resultContent.innerHTML = html;
+    
+    // Update score display
+    const delta = result.score_delta || 0;
+    scoreChange.textContent = (delta >= 0 ? '+' : '') + delta.toFixed(1);
+    scoreChange.className = 'score-value ' + (delta >= 0 ? 'score-positive' : 'score-negative');
+    
+    resultDisplay.style.display = 'block';
+}
+
+function startNewSimulation() {
+    document.getElementById('result-display').style.display = 'none';
+    document.getElementById('simulation-selection').style.display = 'block';
+    currentScenario = null;
+}
+
+function setupBehavioralTracking() {
+    // Mouse movement tracking
+    document.addEventListener('mousemove', function(e) {
+        if (currentScenario) {
+            const now = Date.now();
+            behavioralData.mouseMovements.push({
+                x: e.clientX,
+                y: e.clientY,
+                timestamp: now,
+                relativeTime: now - startTime
+            });
+            
+            // Detect hesitation (slow mouse movement or pauses)
+            if (behavioralData.mouseMovements.length > 1) {
+                const prev = behavioralData.mouseMovements[behavioralData.mouseMovements.length - 2];
+                const distance = Math.sqrt(Math.pow(e.clientX - prev.x, 2) + Math.pow(e.clientY - prev.y, 2));
+                const timeDiff = now - prev.timestamp;
+                
+                // More sensitive hesitation detection
+                if ((timeDiff > 300 && distance < 30) || (timeDiff > 1000 && distance < 100)) {
+                    behavioralData.hesitationPoints.push({
+                        x: e.clientX,
+                        y: e.clientY,
+                        timestamp: now,
+                        duration: timeDiff
+                    });
+                }
+            }
+        }
+    });
+    
+    // Click tracking
+    document.addEventListener('click', function(e) {
+        if (currentScenario) {
+            behavioralData.clickTimes.push({
+                x: e.clientX,
+                y: e.clientY,
+                timestamp: Date.now(),
+                target: e.target.tagName,
+                targetClass: e.target.className
+            });
+        }
+    });
+    
+    // Hover tracking for links and buttons
+    document.addEventListener('mouseover', function(e) {
+        if (currentScenario && (e.target.tagName === 'A' || e.target.tagName === 'BUTTON' || e.target.classList.contains('action-btn'))) {
+            const elementId = e.target.id || e.target.className || e.target.tagName;
+            if (!behavioralData.hoverTimes[elementId]) {
+                behavioralData.hoverTimes[elementId] = {
+                    startTime: Date.now(),
+                    totalTime: 0,
+                    hoverCount: 0
+                };
+            }
+            behavioralData.hoverTimes[elementId].startTime = Date.now();
+        }
+    });
+    
+    document.addEventListener('mouseout', function(e) {
+        if (currentScenario && (e.target.tagName === 'A' || e.target.tagName === 'BUTTON' || e.target.classList.contains('action-btn'))) {
+            const elementId = e.target.id || e.target.className || e.target.tagName;
+            if (behavioralData.hoverTimes[elementId] && behavioralData.hoverTimes[elementId].startTime) {
+                const hoverDuration = Date.now() - behavioralData.hoverTimes[elementId].startTime;
+                if (hoverDuration > 0) { // Only add positive durations
+                    behavioralData.hoverTimes[elementId].totalTime += hoverDuration;
+                    behavioralData.hoverTimes[elementId].hoverCount++;
+                }
+                behavioralData.hoverTimes[elementId].startTime = null; // Reset to avoid double counting
+            }
+        }
+    });
+    
+    // Scroll tracking
+    document.addEventListener('scroll', function(e) {
+        if (currentScenario) {
+            behavioralData.scrollEvents.push({
+                scrollY: window.scrollY,
+                timestamp: Date.now(),
+                direction: behavioralData.scrollEvents.length > 0 ? 
+                    (window.scrollY > behavioralData.scrollEvents[behavioralData.scrollEvents.length - 1].scrollY ? 'down' : 'up') : 'initial'
+            });
+        }
+    });
+    
+    // Keystroke tracking (for analysis purposes)
+    document.addEventListener('keydown', function(e) {
+        if (currentScenario) {
+            behavioralData.keystrokes.push({
+                key: e.key,
+                timestamp: Date.now(),
+                ctrlKey: e.ctrlKey,
+                altKey: e.altKey,
+                shiftKey: e.shiftKey
+            });
+        }
+    });
+    
+    // Focus tracking
+    document.addEventListener('focusin', function(e) {
+        if (currentScenario) {
+            behavioralData.focusEvents.push({
+                element: e.target.tagName,
+                elementId: e.target.id,
+                timestamp: Date.now(),
+                type: 'focus'
+            });
+        }
+    });
+    
+    document.addEventListener('focusout', function(e) {
+        if (currentScenario) {
+            behavioralData.focusEvents.push({
+                element: e.target.tagName,
+                elementId: e.target.id,
+                timestamp: Date.now(),
+                type: 'blur'
+            });
+        }
+    });
+    
+    // Reading pattern analysis (viewport tracking)
+    let lastViewportCheck = 0;
+    setInterval(function() {
+        if (currentScenario && Date.now() - lastViewportCheck > 1000) {
+            behavioralData.readingPattern.push({
+                scrollY: window.scrollY,
+                viewportHeight: window.innerHeight,
+                documentHeight: document.documentElement.scrollHeight,
+                timestamp: Date.now(),
+                visiblePercentage: (window.scrollY + window.innerHeight) / document.documentElement.scrollHeight
+            });
+            lastViewportCheck = Date.now();
+        }
+    }, 1000);
+}
+
+function calculateMouseDistance(movements) {
+    if (movements.length < 2) return 0;
+    
+    let totalDistance = 0;
+    for (let i = 1; i < movements.length; i++) {
+        const prev = movements[i - 1];
+        const curr = movements[i];
+        const distance = Math.sqrt(Math.pow(curr.x - prev.x, 2) + Math.pow(curr.y - prev.y, 2));
+        totalDistance += distance;
+    }
+    return totalDistance;
+}
+
+function analyzeBehavioralPatterns(data, decisionTime) {
+    const patterns = {
+        confidence_level: 'medium',
+        decision_style: 'deliberate',
+        risk_awareness: 'moderate',
+        attention_to_detail: 'average',
+        impulsiveness: 'low'
+    };
+    
+    console.log('Analyzing behavioral patterns:', {
+        decisionTime,
+        mouseMovements: data.mouseMovements.length,
+        hesitationPoints: data.hesitationPoints.length,
+        hoverTimes: Object.keys(data.hoverTimes).length,
+        scrollEvents: data.scrollEvents.length
+    });
+    
+    // Analyze decision speed (more nuanced thresholds)
+    if (decisionTime < 3000) {
+        patterns.decision_style = 'impulsive';
+        patterns.impulsiveness = 'high';
+        patterns.confidence_level = 'high';
+    } else if (decisionTime > 15000) {
+        patterns.decision_style = 'cautious';
+        patterns.impulsiveness = 'very_low';
+        patterns.risk_awareness = 'high';
+    } else if (decisionTime > 8000) {
+        patterns.decision_style = 'deliberate';
+        patterns.attention_to_detail = 'high';
+    }
+    
+    // Analyze mouse behavior (more realistic thresholds)
+    const mouseActivity = data.mouseMovements.length;
+    const decisionTimeSeconds = decisionTime / 1000;
+    const mouseMovementsPerSecond = mouseActivity / decisionTimeSeconds;
+    
+    if (mouseMovementsPerSecond > 10) { // High mouse activity
+        patterns.confidence_level = 'low';
+        patterns.attention_to_detail = 'high';
+    } else if (mouseMovementsPerSecond < 2) { // Low mouse activity
+        patterns.confidence_level = 'high';
+        patterns.decision_style = 'quick';
+    }
+    
+    // Analyze hesitation (more sensitive)
+    const totalHesitationTime = data.hesitationPoints.reduce((sum, point) => sum + point.duration, 0);
+    const hesitationRatio = totalHesitationTime / decisionTime;
+    
+    if (hesitationRatio > 0.2) { // More than 20% of time hesitating
+        patterns.confidence_level = 'low';
+        patterns.risk_awareness = 'high';
+    } else if (data.hesitationPoints.length > 3) {
+        patterns.confidence_level = 'medium';
+        patterns.attention_to_detail = 'high';
+    }
+    
+    // Analyze hover behavior (fixed calculation)
+    const totalHoverTime = Object.values(data.hoverTimes).reduce((sum, hover) => {
+        return sum + (hover.totalTime || 0);
+    }, 0);
+    const hoverRatio = totalHoverTime / decisionTime;
+    
+    if (hoverRatio > 0.15) { // More than 15% of time hovering
+        patterns.attention_to_detail = 'high';
+        patterns.risk_awareness = 'high';
+    } else if (Object.keys(data.hoverTimes).length > 2) {
+        patterns.attention_to_detail = 'high';
+    }
+    
+    // Analyze scroll behavior
+    if (data.scrollEvents.length > 3) {
+        patterns.attention_to_detail = 'high';
+    }
+    
+    // Analyze click behavior
+    if (data.clickTimes && data.clickTimes.length > 5) {
+        patterns.attention_to_detail = 'high';
+    }
+    
+    console.log('Behavioral patterns result:', patterns);
+    return patterns;
+}
+
+async function checkPhishingApiKeyStatus() {
+    try {
+        const response = await fetch('/api/check-api-key');
+        const data = await response.json();
+        
+        if (!data.has_api_key) {
+            document.getElementById('phishing-api-warning').style.display = 'block';
+        }
+    } catch (error) {
+        console.error('Error checking API key status:', error);
+        // Show warning by default if we can't check
+        document.getElementById('phishing-api-warning').style.display = 'block';
+    }
+}
+
+function generateBehavioralInsight(patterns, isCorrect, decisionTime) {
+    let insight = "";
+    
+    if (isCorrect) {
+        if (patterns.decision_style === 'impulsive' && decisionTime < 3000) {
+            insight = "Great instincts! You quickly identified the threat. Your rapid decision-making shows good security awareness.";
+        } else if (patterns.decision_style === 'cautious') {
+            insight = "Excellent analysis! Your careful approach and attention to detail helped you make the right decision.";
+        } else if (patterns.attention_to_detail === 'high') {
+            insight = "Well done! Your thorough examination of the message details led to the correct identification.";
+        } else {
+            insight = "Good job! Your balanced approach to threat assessment is effective.";
+        }
+    } else {
+        if (patterns.decision_style === 'impulsive') {
+            insight = "Consider slowing down. Taking more time to analyze suspicious messages can help you spot red flags.";
+        } else if (patterns.confidence_level === 'low' && patterns.attention_to_detail === 'high') {
+            insight = "You're being thorough, but trust your instincts more. The hesitation suggests you sensed something was wrong.";
+        } else if (patterns.risk_awareness === 'low') {
+            insight = "Focus on developing threat recognition skills. Look for common phishing indicators like urgent language and suspicious domains.";
+        } else {
+            insight = "Keep practicing! Each simulation helps improve your ability to recognize sophisticated threats.";
+        }
+    }
+    
+    // Add personalized tips based on behavioral patterns
+    if (patterns.impulsiveness === 'high') {
+        insight += " Tip: Practice the 'pause and verify' approach before taking action.";
+    } else if (patterns.attention_to_detail === 'low') {
+        insight += " Tip: Pay closer attention to sender details, URLs, and message content.";
+    }
+    
+    return insight;
+}
+</script>
+{% endblock %}
